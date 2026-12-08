@@ -17,7 +17,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "assets/saf-2.0.0-headers.json"]
+SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "scripts/saf_report.py",
+          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "assets/saf-2.0.0-headers.json"]
 
 
 def front_matter(text: str):
@@ -84,4 +85,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on non-ASCII names
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

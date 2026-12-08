@@ -129,4 +129,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on non-ASCII names
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

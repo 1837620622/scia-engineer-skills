@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ with openpyxl (matplotlib optional for previews). SCIA Engineer itself runs on Windows only; SAF files can be generated and checked on any OS. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.0.0"
+  version: "1.1.0"
   saf-version: "2.0.0"
 ---
 
@@ -21,7 +21,8 @@ Work from files and scripts, not from clicking. The default path is: parameters 
 | Hand sketch, PDF/CAD plan, grid dimensions, a coursework brief | Write a SAF with `scripts/saf_writer.py` (or the `scia-frame-model` skill for grid buildings) | references/saf-format.md |
 | Revit model with structural columns, beams, floors (analytical model) | Free CADS Revit-SCIA link, Revit and SCIA on one Windows PC | references/interop.md |
 | IFC from any BIM tool | SCIA AutoConverter (IFC -> SAF) or File > Import IFC in SCIA | references/interop.md |
-| An existing SAF / exported model to review | `scripts/saf_check.py` + `scripts/saf_preview.py` | this file, section 4 |
+| An existing SAF / exported model to review | `scripts/saf_check.py`, `saf_preview.py`, `saf_report.py`, `saf_to_dxf.py` | this file, section 4 |
+| Two versions of a model, or several students' models | `scripts/saf_diff.py` | this file, section 4 |
 | Needs numbers (internal forces, deflections) from a script | SCIA OpenAPI + ADM via pythonnet, `scripts/scia_openapi_demo.py` | references/openapi.md |
 | Wants to learn / do it by hand in SCIA | Step list in references/scia-workflow.md | references/scia-workflow.md |
 
@@ -68,11 +69,16 @@ Errors on import: references/troubleshooting.md.
 ```
 python scripts/saf_check.py model_saf.xlsx          # errors -> exit 1, warnings, quantities
 python scripts/saf_preview.py model_saf.xlsx        # PNG: 3D view + one plan per storey
+python scripts/saf_report.py model_saf.xlsx         # take-off (m, m2, m3, t) + total load per load case
+python scripts/saf_to_dxf.py model_saf.xlsx         # 3D DXF to overlay on the client's CAD plans
+python scripts/saf_diff.py a_saf.xlsx b_saf.xlsx    # what differs between two models (variants, students)
 ```
 Fix every error. Read every warning: floating nodes or members not connected to a support mean a
 mechanism in SCIA. Compare the preview and the quantities (member length per section, slab area
 per thickness) with the drawing. On macOS/Linux this is the only check before the file reaches a
 Windows PC with SCIA; the free online SAF viewer of SCIA AutoConverter is a second check.
+After calculating in SCIA, the sum of vertical reactions per load case must equal minus the totals
+`saf_report.py` prints; a big difference means a load on the wrong element or a missing one.
 
 ## 5. Loads and code
 

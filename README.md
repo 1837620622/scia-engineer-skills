@@ -27,8 +27,8 @@
 
 | 技能 | 用途 | 关键能力 |
 | --- | --- | --- |
-| [`scia-engineer`](skills/scia-engineer/SKILL.md) | SCIA 全能助手 | SAF 读写库，SAF 校验和体量统计，PNG 预览，导入路线选择（SAF / IFC / AutoConverter / Revit 插件 / DWG / XML），欧标荷载和组合，SCIA 内操作流程，OpenAPI + ADM Python 调用，授权和系统要求 |
-| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | 轴网框架建模，课设批量建模 | 一个 `params.yaml` 描述整栋楼，轴网、楼层、柱、梁（可挖掉中庭）、悬挑梁和次梁（自动打断、铰接）、楼板开洞、坡屋面、墙、支座、面荷载、EN 组合，多个学生或多个方案一次批量生成 |
+| [`scia-engineer`](skills/scia-engineer/SKILL.md) | SCIA 全能助手 | SAF 读写库，SAF 校验，PNG 预览，工程量和荷载汇总（核对支座反力），导出 3D DXF 套图，两个模型逐项对比，导入路线选择（SAF / IFC / AutoConverter / Revit 插件 / DWG / XML），欧标荷载和组合，SCIA 内操作流程，OpenAPI + ADM Python 调用，授权和系统要求 |
+| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | 轴网框架建模，课设批量建模 | 一个 `params.yaml` 描述整栋楼，轴网、楼层、柱、梁（可挖掉中庭）、悬挑梁和次梁（自动打断、铰接）、楼板开洞、坡屋面、墙、支座、面荷载、线荷载（外墙、檐口）、集中力、EN 组合，多个学生或多个方案一次批量生成 |
 
 ## 快速开始
 
@@ -43,7 +43,12 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 # 2. 检查任意 SAF 文件（自己写的，或 SCIA / Revit / AutoConverter 导出的）
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
 
-# 3. 批量，一个底稿加多个变体
+# 3. 工程量和每个工况总荷载，导出 DXF 套 CAD 图，对比两个模型
+python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
+
+# 4. 批量，一个底稿加多个变体
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 

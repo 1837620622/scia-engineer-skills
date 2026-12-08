@@ -31,8 +31,8 @@ The same SAF also opens in Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA and other 
 
 | Skill | For | Highlights |
 | --- | --- | --- |
-| [`scia-engineer`](skills/scia-engineer/SKILL.md) | Everything SCIA | SAF writer library, SAF validator with quantities, PNG preview, import route choice (SAF / IFC / AutoConverter / Revit link / DWG / XML), Eurocode loads and combinations, the workflow inside SCIA, OpenAPI + ADM from Python, licences and system requirements |
-| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | Grid buildings, coursework, batches | One `params.yaml` per building: grids, storeys, columns, beams (with excluded atrium regions), cantilever and secondary beams (auto split, hinges), slabs with openings, sloped roofs, walls, supports, area loads, EN combinations; many students or variants in one run |
+| [`scia-engineer`](skills/scia-engineer/SKILL.md) | Everything SCIA | SAF writer library, SAF validator, PNG preview, take-off and load totals per load case (reaction check), 3D DXF export, model-to-model diff, import route choice (SAF / IFC / AutoConverter / Revit link / DWG / XML), Eurocode loads and combinations, the workflow inside SCIA, OpenAPI + ADM from Python, licences and system requirements |
+| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | Grid buildings, coursework, batches | One `params.yaml` per building: grids, storeys, columns, beams (with excluded atrium regions), cantilever and secondary beams (auto split, hinges), slabs with openings, sloped roofs, walls, supports, area loads, line loads (facades, cladding), point loads, EN combinations; many students or variants in one run |
 
 ## Quick start
 
@@ -47,7 +47,12 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 # 2. check any SAF file (your own, or exported from SCIA / Revit / AutoConverter)
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
 
-# 3. batch: one base building plus variants
+# 3. take-off and total load per load case, DXF for CAD overlay, diff of two models
+python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
+
+# 4. batch: one base building plus variants
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 

@@ -200,7 +200,7 @@ def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
                 n = r.GetSectionCount()
                 cols = [r.GetMagnitudeName(i) for i in range(r.GetMagnitudesCount())]
                 path = out / f"B1_{lc}_{kind}.csv"
-                with path.open("w", newline="") as fh:
+                with path.open("w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh)
                     w.writerow(["x [m]"] + cols)
                     for s in range(n):
@@ -224,4 +224,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on non-ASCII names
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

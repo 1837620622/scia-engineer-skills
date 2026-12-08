@@ -6,7 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "skills" / "scia-engineer"
-SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "assets/saf-2.0.0-headers.json"]
+SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "scripts/saf_report.py",
+          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "assets/saf-2.0.0-headers.json"]
 
 for d in sorted((ROOT / "skills").iterdir()):
     if d == SRC or not (d / "SKILL.md").is_file():

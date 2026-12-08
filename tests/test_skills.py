@@ -83,6 +83,49 @@ def test_examples_folder():
             assert code == 0, f"{p.name}: {log}"
 
 
+def test_report_diff_dxf_and_loads():
+    sys.path.insert(0, str(FRM))
+    from saf_report import report
+    from saf_diff import diff
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        ex = ROOT / "skills" / "scia-frame-model" / "assets" / "params.example.yaml"
+        code, log = run(FRM / "frame_builder.py", ex, "-o", t / "ex.xlsx")
+        assert code == 0, log
+        R = report(t / "ex.xlsx")
+        L = R["loads"]
+        # area loads go only where `on:` points (YAML reads a bare `on` key as True)
+        assert abs(L["Q_office"]["surface"] - (-3.0 * 912)) < 0.5, L["Q_office"]
+        assert abs(L["Q_roof"]["surface"] - (-3.0 * 900)) < 0.5, L["Q_roof"]
+        # perimeter of the 36 m x 28.5 m grid = 129 m, 8 kN/m; two 20 kN point loads
+        assert abs(L["G_facade"]["line"] - (-8.0 * 129)) < 0.5, L["G_facade"]
+        assert abs(L["G_facade"]["point"] + 40.0) < 1e-6
+        assert R["self_weight_kN"] > 0
+        code, log = run(ENG / "saf_report.py", t / "ex.xlsx", "-o", t / "r.md", "--csv", t / "r.csv")
+        assert code == 0 and (t / "r.md").is_file() and (t / "r.csv").is_file(), log
+        code, log = run(ENG / "saf_to_dxf.py", t / "ex.xlsx")
+        txt = (t / "ex.dxf").read_text(encoding="ascii")
+        assert code == 0 and txt.rstrip().endswith("EOF") and txt.count("\nLINE\n") > 100, log
+        assert diff(t / "ex.xlsx", t / "ex.xlsx") == {}
+        hall = ROOT / "examples" / "steel-portal-hall.yaml"
+        run(FRM / "frame_builder.py", hall, "-o", t / "hall.xlsx")
+        D = diff(t / "ex.xlsx", t / "hall.xlsx")
+        assert "StructuralCurveMember" in D
+        code, _ = run(ENG / "saf_diff.py", t / "ex.xlsx", t / "hall.xlsx")
+        assert code == 1
+
+
+def test_bad_params_message():
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / "bad.yaml"
+        p.write_text("name: bad\ngrids: {x: {labels: '1-3', spacing: [6000]}, y: {labels: [A, B], spacing: [5000]}}\n"
+                     "storeys: [{name: Base, level: 0}, {name: L1, level: 3500}]\n"
+                     "sections: [{name: C, shape: rect, h: 400, b: 400}]\n"
+                     "columns: [{at: all, from: Base, to: L9, section: C}]\n", encoding="utf-8")
+        code, log = run(FRM / "frame_builder.py", p)
+        assert code == 1 and "unknown storey 'L9'" in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

@@ -88,7 +88,20 @@ loads:
     - {name: S, type: variable, load_type: Snow, value: -0.7, on: roofs}
     - {name: Qt, type: variable, load_type: Domestic, value: -4.0, on: [Terrace]}
 ```
-`on`: `slabs` (all slabs), `roofs`, `{level: name}`, or a list of slab/roof names.
+A case may combine an area load (`value` + `on`), line loads and point loads:
+```yaml
+    - name: G_facade
+      type: permanent
+      line: {level: L1, beams: perimeter, value: -8.0}          # kN/m; beams: all | perimeter | interior
+      point: {at: ["4/C@Roof", "4/D@Roof"], value: -20.0}      # kN per node
+    - name: G_wall
+      type: permanent
+      line: {along: [["2/A@L1", "2/D@L1"]], value: -6.0}        # every beam lying on these lines
+```
+`line` and `point` also take a list of such blocks. `perimeter` means beams on the outline of the
+column grid at that level (cantilevers are not perimeter).
+`on`: `slabs` (all slabs), `roofs`, `{level: name}`, or a list of slab/roof names. (`on` is a YAML 1.1
+boolean keyword; the builder accepts it anyway, `target:` is an alias.)
 Variable cases get one load group per `load_type` (SCIA's category text, e.g. Domestic, Offices,
 Snow, Wind; check the spelling against SCIA's load group dialog if the import complains).
 `en` writes two combinations SCIA expands with EN 1990 factors: EN-ULS (STR/GEO) Set B and

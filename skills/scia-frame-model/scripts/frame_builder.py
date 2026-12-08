@@ -428,6 +428,66 @@ class FrameBuilder:
             return [names[str(n)] for n in on]
         raise ParamError(f"loads 'on' must be slabs, roofs, {{level: L1}} or a list of names, got {on!r}")
 
+    @staticmethod
+    def _as_list(v) -> list:
+        if v is None:
+            return []
+        return list(v) if isinstance(v, list) else [v]
+
+    def _beam_rows(self):
+        for r in self.m.rows["StructuralCurveMember"]:
+            if str(r["Type"]) == "Beam":
+                yield r["Name"], self.m._node_xyz[r["Begin node"]], self.m._node_xyz[r["End node"]]
+
+    def _beams_for(self, spec: dict, where: str) -> List[str]:
+        """Beams for a line load: {value, level, beams: all|perimeter|interior} or {value, along: [[p1, p2], ...]}."""
+        if not isinstance(spec, dict) or "value" not in spec:
+            raise ParamError(f"{where} needs a value (kN/m)")
+        if "along" in spec:
+            segs = spec["along"]
+            if segs and not isinstance(segs[0], (list, tuple)):
+                segs = [segs]
+            out = []
+            for seg in segs:
+                a, b = self.pt3(seg[0], spec.get("level")), self.pt3(seg[1], spec.get("level"))
+                ab = [b[k] - a[k] for k in range(3)]
+                L2 = sum(v * v for v in ab) or 1.0
+                for name, p, q in self._beam_rows():
+                    ok = True
+                    for r in (p, q):
+                        ar = [r[k] - a[k] for k in range(3)]
+                        t = sum(ar[k] * ab[k] for k in range(3)) / L2
+                        if not (-1e-6 <= t <= 1 + 1e-6) or sum((ar[k] - t * ab[k]) ** 2 for k in range(3)) > 1e-6:
+                            ok = False
+                            break
+                    if ok:
+                        out.append(name)
+            if not out:
+                raise ParamError(f"{where}: no beam lies on {segs!r}")
+            return out
+        if "level" not in spec:
+            raise ParamError(f"{where} needs level (with beams: all|perimeter|interior) or along")
+        z = self.lvl(spec["level"]) / 1000.0
+        rows = [(n, p, q) for n, p, q in self._beam_rows() if abs(p[2] - z) < 1e-6 and abs(q[2] - z) < 1e-6]
+        if not rows:
+            raise ParamError(f"{where}: no beams at level {spec['level']}")
+        mode = str(spec.get("beams", "all")).lower()
+        if mode == "all":
+            return [n for n, _, _ in rows]
+        # the perimeter is the outline of the column grid at that level (cantilevers do not move it)
+        cols = self.col_points.get(self.lvl(spec["level"])) or {(c * 1000, d * 1000) for _, p, q in rows for c, d in (p[:2], q[:2])}
+        x0, x1 = min(c[0] for c in cols) / 1000.0, max(c[0] for c in cols) / 1000.0
+        y0, y1 = min(c[1] for c in cols) / 1000.0, max(c[1] for c in cols) / 1000.0
+
+        def on_edge(p, q):
+            inside_box = all(x0 - 1e-6 <= r[0] <= x1 + 1e-6 and y0 - 1e-6 <= r[1] <= y1 + 1e-6 for r in (p, q))
+            return inside_box and any(abs(p[k] - v) < 1e-6 and abs(q[k] - v) < 1e-6 for k, v in ((0, x0), (0, x1), (1, y0), (1, y1)))
+        if mode == "perimeter":
+            return [n for n, p, q in rows if on_edge(p, q)]
+        if mode == "interior":
+            return [n for n, p, q in rows if not on_edge(p, q)]
+        raise ParamError(f"{where}: beams must be all, perimeter or interior")
+
     def _loads(self):
         L = self.P.get("loads")
         if not L:
@@ -454,8 +514,21 @@ class FrameBuilder:
                 var.append(name)
             else:
                 raise ParamError(f"loads.cases[{i}].type must be permanent or variable")
-            for s in self._targets(c.get("on", "slabs")):
-                m.add_surface_load(s, name, float(c["value"]))
+            # YAML 1.1 reads a bare `on:` key as the boolean True; accept both spellings and `target`.
+            on = c.get("on", c.get(True, c.get("target", "slabs")))
+            if c.get("value") is not None:
+                for s in self._targets(on):
+                    m.add_surface_load(s, name, float(c["value"]))
+            for ll in self._as_list(c.get("line")):
+                for b in self._beams_for(ll, f"loads.cases[{i}].line"):
+                    m.add_line_load(b, name, float(ll["value"]))
+            for pl in self._as_list(c.get("point")):
+                if "value" not in pl or "at" not in pl:
+                    raise ParamError(f"loads.cases[{i}].point needs value and at")
+                for p in self._as_list(pl["at"]):
+                    m.add_node_load(self.pt3(p, pl.get("level")), name, float(pl["value"]))
+            if c.get("value") is None and not c.get("line") and not c.get("point"):
+                raise ParamError(f"loads.cases[{i}] ({name}) has no value, line or point load")
         mode = str(L.get("combinations", "en")).lower()
         cases = perm + var
         if mode == "en":
@@ -516,4 +589,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on non-ASCII names
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

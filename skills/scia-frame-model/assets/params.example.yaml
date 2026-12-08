@@ -81,6 +81,11 @@ loads:
   combinations: en            # en = SCIA applies EN 1990 factors, linear = 1.35G + 1.5Q, none
   cases:
     - {name: G2, type: permanent, description: finishes and services, on: slabs, value: -1.5}
+    - name: G_facade                                       # line loads (kN/m) on beams, point loads (kN) on nodes
+      type: permanent
+      description: facade walls on the edge beams of L1, plant on the roof
+      line: {level: L1, beams: perimeter, value: -8.0}     # beams: all | perimeter | interior, or along: [[p1, p2]]
+      point: {at: ["4/C@Roof", "4/D@Roof"], value: -20.0}
     - {name: Q_office, type: variable, load_type: Offices, description: imposed office, on: {level: L1}, value: -3.0}
     - {name: Q_roof, type: variable, load_type: Domestic, description: accessible roof terrace, on: {level: Roof}, value: -3.0}
     - {name: S_snow, type: variable, load_type: Snow, description: snow, on: roofs, value: -0.7}

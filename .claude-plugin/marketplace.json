@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Agent Skills for SCIA Engineer structural models: SAF writer, checker, previews, grid-frame builder and batch modelling",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "plugins": [
     {

@@ -47,7 +47,11 @@ def write_variants(base: Path, variants: Path, out_dir: Path) -> List[Path]:
         slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(v["name"]))
         d = out_dir / slug
         d.mkdir(parents=True, exist_ok=True)
-        data = {"extends": os.path.relpath(base.resolve(), d.resolve()).replace(os.sep, "/")}
+        try:
+            rel = os.path.relpath(base.resolve(), d.resolve()).replace(os.sep, "/")
+        except ValueError:  # Windows: base and jobs on different drives
+            rel = base.resolve().as_posix()
+        data = {"extends": rel}
         data.update(v)
         p = d / "params.yaml"
         p.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -113,4 +117,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows consoles: never crash on non-ASCII names
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(errors="replace")
     sys.exit(main())

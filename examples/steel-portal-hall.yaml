@@ -32,7 +32,22 @@ supports: {at: column_bases, type: Hinged}
 loads:
   self_weight: true
   combinations: linear
-  cases: []
+  cases:
+    - name: G_roof                                       # cladding + purlins as line loads on the rafters (6 m spacing)
+      type: permanent
+      line:
+        - {along: [["1/A@Eaves", {at: "1/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "1/A", dy: 10000, z: Eaves, dz: 1500}, "1/B@Eaves"]], value: -1.5}
+        - {along: [["4/A@Eaves", {at: "4/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "4/A", dy: 10000, z: Eaves, dz: 1500}, "4/B@Eaves"]], value: -1.5}
+        - {along: [["2/A@Eaves", {at: "2/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "2/A", dy: 10000, z: Eaves, dz: 1500}, "2/B@Eaves"]], value: -3.0}
+        - {along: [["3/A@Eaves", {at: "3/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "3/A", dy: 10000, z: Eaves, dz: 1500}, "3/B@Eaves"]], value: -3.0}
+    - name: S                                             # snow 0.6 kN/m2 x 6 m (inner frames), 3 m (end frames)
+      type: variable
+      load_type: Snow
+      line:
+        - {along: [["2/A@Eaves", {at: "2/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "2/A", dy: 10000, z: Eaves, dz: 1500}, "2/B@Eaves"]], value: -3.6}
+        - {along: [["3/A@Eaves", {at: "3/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "3/A", dy: 10000, z: Eaves, dz: 1500}, "3/B@Eaves"]], value: -3.6}
+        - {along: [["1/A@Eaves", {at: "1/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "1/A", dy: 10000, z: Eaves, dz: 1500}, "1/B@Eaves"]], value: -1.8}
+        - {along: [["4/A@Eaves", {at: "4/A", dy: 10000, z: Eaves, dz: 1500}], [{at: "4/A", dy: 10000, z: Eaves, dz: 1500}, "4/B@Eaves"]], value: -1.8}
 todo:
-  - roof cladding, purlins and bracing not modelled; add wind and snow as line loads on rafters in SCIA
+  - roof cladding, purlins and bracing not modelled; loads are assumed values, wind not included
   - profile names must exist in the SCIA profile library (HEA300, IPE400, IPE200)
