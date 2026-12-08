@@ -1,0 +1,30 @@
+# SCIA OpenAPI and ADM from Python
+
+What it is: SCIA ships .NET assemblies (SCIA.OpenAPI.dll, ModelExchanger.AnalysisDataModel*.dll).
+With pythonnet, Python can build an Analysis Data Model (ADM), start SCIA, push the model,
+calculate and read results. Official examples (MIT): github.com/scia-garage/open-api-adm-jupyter
+(Python notebook) and github.com/scia-garage/open-api-adm-dotnet (C#). SCIA FAQ "ADM API with Python".
+
+## Setup (Windows)
+1. Install SCIA Engineer, run it once with a valid licence.
+2. 64-bit Python 3.x, `pip install pythonnet psutil`.
+3. Find the version key in regedit: HKCU\Software\SCIA\ESA\<version>\Admin\Dir (values SYSTEM, Temp).
+4. Add references to the ADM dlls and to SCIA.OpenAPI.dll from the installation folder (not the
+   OpenAPI_dll subfolder copy). scripts/scia_openapi_demo.py does this.
+
+## Flow (scripts/scia_openapi_demo.py)
+ADM model -> materials -> parametric cross-section (UnitsNet lengths) -> StructuralPointConnection ->
+StructuralCurveMember -> StructuralPointSupport with Constraint (Rigid/Free) -> load group -> load cases
+-> StructuralCurveAction -> ValidateModel -> kill stray SCIA processes -> Environment.RunSCIAEngineer
+-> PrepareBasicEmptyFile -> OpenProject -> CreateAdmObject for every element ->
+RefreshModel_ToSCIAEngineer -> RunCalculation -> InitializeResultsAPI -> ResultKey (load case, beam,
+eFemBeamInnerForces / eFemBeamDeformation) -> LoadResult -> CSV.
+
+## Limits and cautions
+- Windows only; one SCIA instance; close SCIA started by hand first.
+- OpenAPI cannot attach to a SCIA window the user opened by hand.
+- Licence: OpenAPI use on student licences is not confirmed; test before relying on it.
+- For a big model, build geometry by SAF and use the API only for calculation and results.
+- Third-party projects: LLSM (github.com/Quincy987/LLSM) drives SCIA 24.0 from an LLM through an MCP
+  server (rectangular sections, no slabs at the time of writing, no licence file); read it for ideas,
+  do not copy code from it.

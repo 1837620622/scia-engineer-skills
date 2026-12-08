@@ -1,0 +1,90 @@
+# params.example.yaml - frame_builder.py input (full format: references/params-format.md)
+# Units: millimetres for every length and level, kN/m2 for area loads (gravity is negative).
+# A two-storey concrete frame: 6 x 5 bays, an atrium without the level-1 slab,
+# a sloped roof over the atrium, cantilever balcony beams and a roof terrace.
+
+name: Example frame 2 storeys
+description: Generic 2-storey RC frame with atrium, sloped roof and cantilevers
+national_code: EC-Standard-EN          # SAF Model sheet; SCIA picks the EN code
+
+grids:
+  x: {labels: "1-7", spacing: [6000]}                     # one value = equal bays
+  y: {labels: {range: A-F, skip: []}, spacing: [6000, 6000, 4500, 6000, 6000]}
+  # extra_x: {"1a": -2400}                                # extra grid line by coordinate (mm)
+
+storeys:
+  - {name: Base, level: 0}
+  - {name: L1, level: 4500}
+  - {name: Roof, level: 8700}
+
+materials:
+  - {name: C30/37, type: Concrete}                         # numbers left out: SCIA library values
+  - {name: S355, type: Steel}
+
+sections:
+  - {name: COL500, shape: rect, h: 500, b: 500, material: C30/37}
+  - {name: B300x650, shape: rect, h: 650, b: 300, material: C30/37}
+  - {name: B250x500, shape: rect, h: 500, b: 250, material: C30/37}
+  - {name: HEB240, profile: HEB240, form_code: 1, material: S355}
+
+defaults:
+  column_section: COL500
+  beam_section: B300x650
+  slab_thickness: 200
+  slab_material: C30/37
+  support: Fixed
+
+columns:
+  - {at: all, from: Base, to: Roof}                        # split at L1 automatically
+
+beams:
+  - level: L1
+    except:                                                # no beams inside the atrium
+      - {x: [3, 5], y: [B, D]}
+  - {level: Roof}
+
+extra_beams:                                               # single members, cantilevers, secondary beams
+  - {from: "1/A@L1", to: {at: "1/A", dx: -2000, z: L1}, section: B250x500}
+  - {from: "1/B@L1", to: {at: "1/B", dx: -2000, z: L1}, section: B250x500}
+  - {from: {at: "1/A", dx: -2000, z: L1}, to: {at: "1/B", dx: -2000, z: L1}, section: B250x500, hinged: Both}
+
+slabs:
+  - name: L1 slab
+    level: L1
+    outline: all
+    openings:
+      - {x: [3, 5], y: [B, D]}                             # atrium void
+  - {name: L1 balcony, level: L1, thickness: 180,
+     outline: ["1/A", {at: "1/A", dx: -2000}, {at: "1/B", dx: -2000}, "1/B"]}
+  - {name: Roof slab, level: Roof, outline: all, openings: [{x: [3, 5], y: [B, D]}]}
+
+roofs:                                                     # flat or sloped plates, every corner with its level
+  - name: Atrium roof
+    thickness: 150
+    outline:
+      - "3/B@Roof"
+      - "5/B@Roof"
+      - {at: "5/C", z: Roof, dz: 1500}
+      - {at: "3/C", z: Roof, dz: 1500}
+  - name: Atrium roof 2
+    thickness: 150
+    outline:
+      - {at: "3/C", z: Roof, dz: 1500}
+      - {at: "5/C", z: Roof, dz: 1500}
+      - "5/D@Roof"
+      - "3/D@Roof"
+
+supports: {at: column_bases, type: Fixed}
+
+loads:
+  self_weight: true
+  combinations: en            # en = SCIA applies EN 1990 factors, linear = 1.35G + 1.5Q, none
+  cases:
+    - {name: G2, type: permanent, description: finishes and services, on: slabs, value: -1.5}
+    - {name: Q_office, type: variable, load_type: Offices, description: imposed office, on: {level: L1}, value: -3.0}
+    - {name: Q_roof, type: variable, load_type: Domestic, description: accessible roof terrace, on: {level: Roof}, value: -3.0}
+    - {name: S_snow, type: variable, load_type: Snow, description: snow, on: roofs, value: -0.7}
+
+todo:                          # everything assumed goes here and into the report
+  - storey heights assumed 4.5 m / 4.2 m
+  - sections and concrete grade assumed, confirm with the client

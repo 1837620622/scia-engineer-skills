@@ -1,0 +1,10 @@
+# One entry per model; each becomes jobs/<name>/params.yaml that extends base.yaml.
+- name: variant-a-4200
+  storeys: [{name: Base, level: 0}, {name: L1, level: 4200}, {name: Roof, level: 8100}]
+- name: variant-b-7200-bays
+  grids: {x: {labels: "1-6", spacing: [7200]}}
+- name: variant-c-steel-roof-load
+  loads:
+    cases:
+      - {name: G2, type: permanent, value: -2.0, on: slabs}
+      - {name: Q1, type: variable, load_type: Offices, value: -3.0, on: {level: L1}}

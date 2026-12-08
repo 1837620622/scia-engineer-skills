@@ -1,0 +1,38 @@
+# Steel portal hall: 4 frames at 6 m, 20 m span, eaves 6 m, ridge 7.5 m, pinned bases.
+name: Steel portal hall
+description: Pitched-roof steel hall, 3 bays, purlins as eaves/ridge beams
+grids:
+  x: {labels: "1-4", spacing: [6000]}
+  y: {labels: [A, B], coords: [0, 20000]}
+storeys:
+  - {name: Base, level: 0}
+  - {name: Eaves, level: 6000}
+materials:
+  - {name: S355, type: Steel}
+sections:
+  - {name: HEA300, profile: HEA300, form_code: 1, material: S355}
+  - {name: IPE400, profile: IPE400, form_code: 1, material: S355}
+  - {name: IPE200, profile: IPE200, form_code: 1, material: S355}
+defaults: {column_section: HEA300, beam_section: IPE200}
+columns:
+  - {at: all, from: Base, to: Eaves}
+beams:
+  - {level: Eaves, directions: [x]}          # eaves beams only, no tie along y
+extra_beams:                                 # rafters: eaves A -> ridge -> eaves B, per frame
+  - {from: "1/A@Eaves", to: {at: "1/A", dy: 10000, z: Eaves, dz: 1500}, section: IPE400}
+  - {from: {at: "1/A", dy: 10000, z: Eaves, dz: 1500}, to: "1/B@Eaves", section: IPE400}
+  - {from: "2/A@Eaves", to: {at: "2/A", dy: 10000, z: Eaves, dz: 1500}, section: IPE400}
+  - {from: {at: "2/A", dy: 10000, z: Eaves, dz: 1500}, to: "2/B@Eaves", section: IPE400}
+  - {from: "3/A@Eaves", to: {at: "3/A", dy: 10000, z: Eaves, dz: 1500}, section: IPE400}
+  - {from: {at: "3/A", dy: 10000, z: Eaves, dz: 1500}, to: "3/B@Eaves", section: IPE400}
+  - {from: "4/A@Eaves", to: {at: "4/A", dy: 10000, z: Eaves, dz: 1500}, section: IPE400}
+  - {from: {at: "4/A", dy: 10000, z: Eaves, dz: 1500}, to: "4/B@Eaves", section: IPE400}
+  - {from: {at: "1/A", dy: 10000, z: Eaves, dz: 1500}, to: {at: "4/A", dy: 10000, z: Eaves, dz: 1500}, section: IPE200}
+supports: {at: column_bases, type: Hinged}
+loads:
+  self_weight: true
+  combinations: linear
+  cases: []
+todo:
+  - roof cladding, purlins and bracing not modelled; add wind and snow as line loads on rafters in SCIA
+  - profile names must exist in the SCIA profile library (HEA300, IPE400, IPE200)

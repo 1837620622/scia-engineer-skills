@@ -1,0 +1,100 @@
+---
+name: scia-engineer
+description: All-round SCIA Engineer assistant for structural models. Builds analysis models as SAF (Structural Analysis Format) xlsx files with Python, validates and previews SAF files without SCIA, picks the right import route (SAF, IFC, SCIA AutoConverter, Revit link, DWG, XML), sets up load cases and Eurocode combinations, explains the steps inside SCIA (check structure, mesh, calculate, results, concrete and steel checks, report), drives SCIA through the OpenAPI/ADM from Python, and covers licences, versions and system requirements. Use when the user mentions SCIA, SCIA Engineer, Nemetschek SCIA, SAF, saf.guide, .esa files, structural analysis model, FEM model of a building, beam/column/slab model, load combinations EN 1990, or asks in Chinese about SCIA建模, 结构建模, 有限元建模, SAF文件, 导入SCIA, 荷载组合, 内力计算, 配筋验算.
+license: MIT
+compatibility: Python 3.9+ with openpyxl (matplotlib optional for previews). SCIA Engineer itself runs on Windows only; SAF files can be generated and checked on any OS. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
+metadata:
+  author: "1837620622"
+  version: "1.0.0"
+  saf-version: "2.0.0"
+---
+
+# SCIA Engineer
+
+Work from files and scripts, not from clicking. The default path is: parameters -> SAF xlsx
+-> check -> preview -> open in SCIA -> finish (mesh, calculate, check, report) in SCIA.
+
+## 1. Pick the route first
+
+| What the user has | Route | Read |
+| --- | --- | --- |
+| Hand sketch, PDF/CAD plan, grid dimensions, a coursework brief | Write a SAF with `scripts/saf_writer.py` (or the `scia-frame-model` skill for grid buildings) | references/saf-format.md |
+| Revit model with structural columns, beams, floors (analytical model) | Free CADS Revit-SCIA link, Revit and SCIA on one Windows PC | references/interop.md |
+| IFC from any BIM tool | SCIA AutoConverter (IFC -> SAF) or File > Import IFC in SCIA | references/interop.md |
+| An existing SAF / exported model to review | `scripts/saf_check.py` + `scripts/saf_preview.py` | this file, section 4 |
+| Needs numbers (internal forces, deflections) from a script | SCIA OpenAPI + ADM via pythonnet, `scripts/scia_openapi_demo.py` | references/openapi.md |
+| Wants to learn / do it by hand in SCIA | Step list in references/scia-workflow.md | references/scia-workflow.md |
+
+Ask only for what changes the model: geometry (grid, levels), sections and materials, supports,
+loads and code, and which SCIA version the result must open in (student files do not open in a
+commercial licence). Everything else: assume, and list each assumption as a TODO in the delivery.
+
+## 2. Write a SAF file
+
+```python
+import sys; sys.path.insert(0, "<skill dir>/scripts")
+from saf_writer import SafModel
+m = SafModel("Office block", national_code="EC-Standard-EN")
+m.add_material("C30/37", "Concrete", "C30/37")          # leave E, G, density empty: SCIA library values
+m.add_rect_section("C500", "C30/37", h_mm=500, b_mm=500)
+m.add_manufactured_section("HEB300", "S355", "HEB300", form_code=1)   # needs add_material("S355", "Steel")
+a = m.node(0, 0, 0); b = m.node(0, 0, 4.2)              # metres, nodes merge within 1 mm
+m.add_member(a, b, "C500", member_type="Column")
+m.add_surface([(0,0,4.2), (6,0,4.2), (6,6,4.2), (0,6,4.2)], "C30/37", thickness_mm=200)
+m.add_point_support(a, "Fixed")
+m.add_load_group("LG1", "Permanent"); m.add_load_case("SW", "LG1", "Permanent", "Self weight")
+m.save("model_saf.xlsx")
+```
+
+Rules the writer enforces (and you must keep when editing SAF by hand):
+- metres for coordinates, millimetres for section sizes and thickness, kN units, gravity is -Z
+- unique names per sheet, every reference points to an existing name
+- 2D members flat, at least 3 distinct corners, edges = one `Line` per corner
+- headers come from `assets/saf-2.0.0-headers.json` (official SAF 2.0.0 example); never invent a column
+- combinations: own factors (`category="ULS"`) or let SCIA apply the code
+  (`national_standard="EN-ULS (STR/GEO) Set B"`, factors None)
+
+`python scripts/saf_writer.py --demo demo.xlsx` writes a small frame to compare against.
+
+## 3. Open it in SCIA
+
+File > Open from > SAF model (SCIA help, no extra licence module needed for SAF, IFC, DWG, XML).
+Then in SCIA: Check structure data, Connect members/nodes, Mesh, Linear calculation, Results.
+Details, the order of steps and what to screenshot for a report: references/scia-workflow.md.
+Errors on import: references/troubleshooting.md.
+
+## 4. Check before delivering
+
+```
+python scripts/saf_check.py model_saf.xlsx          # errors -> exit 1, warnings, quantities
+python scripts/saf_preview.py model_saf.xlsx        # PNG: 3D view + one plan per storey
+```
+Fix every error. Read every warning: floating nodes or members not connected to a support mean a
+mechanism in SCIA. Compare the preview and the quantities (member length per section, slab area
+per thickness) with the drawing. On macOS/Linux this is the only check before the file reaches a
+Windows PC with SCIA; the free online SAF viewer of SCIA AutoConverter is a second check.
+
+## 5. Loads and code
+
+Self weight is its own load case (`Self weight` load type, SCIA computes it). Area loads go on 2D
+members, line loads on members. Typical EN values, psi factors and the combination rules are in
+references/loads-eurocode.md. State the code, the categories and the values in the delivery.
+
+## 6. Scripting SCIA itself (Windows)
+
+`scripts/scia_openapi_demo.py --scia-version 26.0` builds a beam in the ADM, runs SCIA, calculates
+and writes internal forces to CSV (adapted from SCIA's MIT-licensed scia-garage example).
+Read references/openapi.md before extending it.
+
+## 7. Licences and setup
+
+Windows only (2027: Windows 11 64-bit or Server 2025; 2026 also Windows 10). Minimum 16 GB RAM,
+32 GB recommended for large models. Student licence: free, one year, renewable, non-commercial,
+results carry a Student version mark and student projects do not open in a commercial licence.
+More: references/setup-and-licences.md.
+
+## Deliver
+
+- the SAF xlsx (and the .esa when the work was finished in SCIA), the preview PNG, the check report
+- a short list of assumptions and TODOs (sections, grades, loads, levels the user did not give)
+- never claim the model was calculated or checked in SCIA unless it was

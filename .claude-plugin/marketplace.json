@@ -1,0 +1,22 @@
+{
+  "name": "scia-engineer-skills",
+  "owner": {
+    "name": "1837620622"
+  },
+  "metadata": {
+    "description": "Agent Skills for SCIA Engineer structural models: SAF writer, checker, previews, grid-frame builder and batch modelling",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "scia-engineer-skills",
+      "description": "SCIA Engineer all-round skill plus the grid frame / coursework batch modelling skill (SAF 2.0.0)",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/scia-engineer",
+        "./skills/scia-frame-model"
+      ]
+    }
+  ]
+}
