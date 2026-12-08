@@ -54,10 +54,16 @@ foreach ($d in ($dirs | Select-Object -Unique)) {
 if (-not $Uninstall) {
   $py = Get-Command python -ErrorAction SilentlyContinue
   if ($py) {
-    & python -c "import openpyxl, yaml" 2>$null
-    if ($LASTEXITCODE -ne 0) { Write-Host "Python packages missing. Run: python -m pip install -r `"$(Join-Path $PSScriptRoot 'requirements.txt')`"" }
+    # Windows PowerShell 5.1 turns native stderr into an error under 'Stop'; check quietly instead.
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $null = & python -c "import openpyxl, yaml" 2>&1
+    $ok = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prev
+    if (-not $ok) { Write-Host "Python packages missing. Run: python -m pip install -r `"$(Join-Path $PSScriptRoot 'requirements.txt')`"" }
   } else {
     Write-Host 'Python not found. Install Python 3.9+ from python.org, then: python -m pip install -r requirements.txt'
   }
   Write-Host 'Done. Restart your agent so it picks up the new skills.'
 }
+$global:LASTEXITCODE = 0
+exit 0
