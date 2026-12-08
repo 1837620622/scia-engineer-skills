@@ -165,9 +165,10 @@ scia-engineer-skills/
 ## 质量保证
 
 - `tools/validate_skills.py` 按 Agent Skills 规范逐条校验（name 格式和文件夹一致，description 不超 1024 字符，引用文件存在，脚本能编译），官方 `skills-ref validate` 也通过
-- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名
-- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 在 Linux、Windows、macOS 和 Python 3.9 / 3.12 上跑
+- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名。SAF 在线文档已到 2.x 后续版本，个别字段可能新增，SCIA 读得懂 2.0.0 文件，旧版 SCIA（24 之前）请先在本机试导一个小模型
+- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 在 Windows（Python 3.9 / 3.10 / 3.13，PowerShell 7 和 Windows PowerShell 5.1 安装脚本）、Linux、macOS 上跑
 - `saf_check.py` 用官方 HOUSE 示例文件测过，0 错误
+- 注意，脚本生成的 SAF 目前只做了格式校验和对照官方示例，还没在每个 SCIA 版本里实际导入过，交付前务必在 SCIA 里打开检查一遍（Check structure data），发现问题欢迎提 Issue
 
 ## 常见问题
 

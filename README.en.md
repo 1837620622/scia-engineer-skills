@@ -173,10 +173,15 @@ scripts identical and CI checks it.
 
 - `tools/validate_skills.py` checks the Agent Skills rules (name format equals folder, description up to
   1024 chars, referenced files exist, scripts compile); the official `skills-ref validate` passes too
-- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory
+- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory. The online SAF
+  docs describe later 2.x versions that may add fields; SCIA reads 2.0.0 files. On SCIA older than 24, import a
+  small model first
 - `tests/test_skills.py` covers writing, reading back, bad input, the examples and batch variants; CI runs on
-  Linux, Windows and macOS with Python 3.9 and 3.12
+  Windows (Python 3.9, 3.10, 3.13; install script under PowerShell 7 and Windows PowerShell 5.1), Linux and macOS
 - `saf_check.py` reads the official HOUSE example with 0 errors
+- the generated SAF files are checked against the format and the official example but have not been imported in
+  every SCIA version; open each model in SCIA and run Check structure data before delivering, and please open an
+  issue if an import fails
 
 ## FAQ
 
