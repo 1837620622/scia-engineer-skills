@@ -4,13 +4,14 @@
     "name": "1837620622"
   },
   "metadata": {
-    "description": "Agent Skills for SCIA Engineer structural models: SAF writer, checker, previews, grid-frame builder and batch modelling",
+    "description": "Agent Skills for SCIA Engineer structural models: SAF writer, checker, previews, take-off and load report, DXF export, model diff, grid-frame builder and batch modelling",
     "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "scia-engineer-skills",
-      "description": "SCIA Engineer all-round skill plus the grid frame / coursework batch modelling skill (SAF 2.0.0)",
+      "description": "SCIA Engineer all-round skill plus the grid frame / coursework batch modelling skill (SAF 2.0.0): build, check, preview, report, diff and export SAF models",
+      "version": "1.1.0",
       "source": "./",
       "strict": false,
       "skills": [

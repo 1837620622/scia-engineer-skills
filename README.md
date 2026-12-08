@@ -7,6 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -157,6 +158,7 @@ scia-engineer-skills/
 ├── tests/                        端到端测试
 ├── .claude-plugin/               Claude Code 插件市场清单
 ├── install.sh / install.ps1      多 Agent 安装脚本
+├── CHANGELOG.md                  版本记录
 └── AGENTS.md / CLAUDE.md         给 Agent 的仓库说明
 ```
 

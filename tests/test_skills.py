@@ -126,6 +126,25 @@ def test_bad_params_message():
         assert code == 1 and "unknown storey 'L9'" in log, log
 
 
+def test_versions_agree():
+    import json
+    import re
+    versions = {}
+    for sk in (ROOT / "skills").iterdir():
+        if (sk / "SKILL.md").is_file():
+            m = re.search(r'^\s+version:\s*"([^"]+)"', (sk / "SKILL.md").read_text(encoding="utf-8"), re.M)
+            versions[sk.name] = m.group(1) if m else None
+    mk = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    versions["marketplace"] = mk.get("metadata", {}).get("version")
+    for i, pl in enumerate(mk.get("plugins", [])):
+        versions[f"marketplace[{i}]"] = pl.get("version")
+    versions["CHANGELOG"] = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M).group(1)
+    for readme in ("README.md", "README.en.md"):
+        m = re.search(r"badge/version-([0-9.]+)-", (ROOT / readme).read_text(encoding="utf-8"))
+        versions[readme] = m.group(1) if m else None
+    assert len(set(versions.values())) == 1, versions
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

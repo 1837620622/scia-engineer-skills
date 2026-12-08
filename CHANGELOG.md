@@ -9,7 +9,11 @@
   so every area load went on all slabs; `on`, `True` and `target` are now all accepted
 - fix: extra beams are split at existing nodes on their line, hinges only on the outer ends
 - Windows: console output never fails on non-ASCII names; batch works across drives;
-  CSV written as UTF-8; CI on Windows with Python 3.9, 3.10, 3.13
+  CSV written as UTF-8; `install.ps1` returns exit code 0 on success under PowerShell 7 and
+  Windows PowerShell 5.1; `.gitattributes` keeps LF in scripts and CRLF in `install.ps1`
+- CI: Windows (Python 3.9, 3.10, 3.13), Ubuntu (3.10, 3.13), macOS (3.13); install scripts tested on
+  all three systems; shared-script sync and version consistency checked. Python 3.9 is no longer
+  tested on Ubuntu because GitHub's Ubuntu 26.04 image does not provide it
 
 ## 1.0.0 - 2026-12-08
 - `scia-engineer` skill: SAF 2.0.0 writer (headers from the official example), checker, PNG preview,
