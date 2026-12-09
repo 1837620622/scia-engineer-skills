@@ -2,4 +2,5 @@
 openpyxl>=3.1.2
 PyYAML>=6.0.1
 defusedxml>=0.7.1   # openpyxl uses it automatically: protects against malicious xlsx (XML bombs)
+ezdxf>=1.1         # optional, only for cad_extract.py (DXF/DWG plans)
 matplotlib>=3.5     # optional, only for PNG previews

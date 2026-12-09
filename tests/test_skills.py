@@ -228,6 +228,113 @@ def test_safe_filenames():
         assert not (Path(t) / "escape").exists()
 
 
+def test_cad_extract():
+    try:
+        import ezdxf
+    except ImportError:
+        return  # optional dependency
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        xs, ys = [0, 6000, 13200], [0, 7200]
+        for ox in (0, 60000):  # two plans side by side, like a Chinese drawing sheet
+            for i, x in enumerate(xs):
+                m.add_line((ox + x, -1500), (ox + x, 8700), dxfattribs={"layer": "DOTE"})
+                m.add_text(str(i + 1), dxfattribs={"layer": "AXIS_TEXT", "insert": (ox + x, -2100)})
+            for j, y in enumerate(ys):
+                m.add_line((ox - 1500, y), (ox + 14700, y), dxfattribs={"layer": "DOTE"})
+                m.add_text("AB"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (ox - 2100, y)})
+            for x in xs:
+                for y in ys:
+                    m.add_lwpolyline([(ox + x - 250, y - 250), (ox + x + 250, y - 250), (ox + x + 250, y + 250),
+                                      (ox + x - 250, y + 250)], close=True, dxfattribs={"layer": "COLU"})
+        d.saveas(t / "plan.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf")
+        assert code == 0 and "2 plans" in log, log
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf", "--plan", "1", "-o", t / "p.yaml")
+        assert code == 0 and "6 columns (6 on grid points" in log, log
+        assert "1@0, 2@6000, 3@13200" in log and "A@0, B@7200" in log, log
+        code, log = run(FRM / "frame_builder.py", t / "p.yaml", "-o", t / "p.xlsx")
+        assert code == 0, log
+        assert not check(t / "p.xlsx")["errors"]
+
+
+
+def test_openapi_version_resolution():
+    import scia_openapi_demo as demo
+    demo.installed_versions = lambda: ["24.0", "25.0", "26.0"]
+    assert demo.resolve_version(None) == "26.0"
+    assert demo.resolve_version("24") == "24.0"
+    assert demo.resolve_version("25.0") == "25.0"
+    assert demo.resolve_version(26.0) == "26.0"
+    try:
+        demo.resolve_version("22")
+    except SystemExit as e:
+        assert "24.0" in str(e)
+    else:
+        raise AssertionError("22 should not resolve")
+
+
+def test_cad_extract_block_labels_in_metres():
+    try:
+        import ezdxf
+    except ImportError:
+        return
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()  # $INSUNITS 6 = metres
+        m = d.modelspace()
+        b = d.blocks.new("AXISBUB")
+        b.add_circle((0, 0), 0.4)
+        b.add_attdef("NO", (0, 0))
+        for i, x in enumerate([0, 6, 12]):
+            m.add_line((x, -1.5), (x, 8.7), dxfattribs={"layer": "轴线"})
+            m.add_blockref("AXISBUB", (x, -2.1), dxfattribs={"layer": "轴号"}).add_auto_attribs({"NO": str(i + 1)})
+        for j, y in enumerate([0, 7.2]):
+            m.add_line((-1.5, y), (13.5, y), dxfattribs={"layer": "轴线"})
+            m.add_blockref("AXISBUB", (-2.1, y), dxfattribs={"layer": "轴号"}).add_auto_attribs({"NO": "AB"[j]})
+        d.saveas(t / "m.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "m.dxf")
+        assert code == 0 and "1@0, 2@6000, 3@12000" in log and "A@0, B@7200" in log, log
+        assert "no label found" not in log, log
+
+
+
+def test_auto_names_skip_hand_given_names():
+    from saf_writer import SafModel
+    m = SafModel("t")
+    m.node(0, 0, 0, name="N2")
+    assert m.node(1, 0, 0) == "N1" and m.node(2, 0, 0) == "N3"
+
+
+def test_check_numeric_node_names():
+    from openpyxl import load_workbook
+    from saf_writer import SafModel
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "num.xlsx"
+        m = SafModel("t")
+        m.add_material("C30/37")
+        m.add_rect_section("R", "C30/37", 500, 300)
+        m.add_member((0, 0, 0), (0, 0, 3), "R", "Column")
+        m.add_point_support((0, 0, 0))
+        m.save(f)
+        wb = load_workbook(f)  # exporters that write node names as numbers: 1 instead of 'N1'
+        for title, cols in (("StructuralPointConnection", ("Name",)), ("StructuralPointSupport", ("Node",)),
+                            ("StructuralCurveMember", ("Begin node", "End node", "Nodes"))):
+            ws = wb[title]
+            hdr = [c.value for c in ws[1]]
+            for row in ws.iter_rows(min_row=2):
+                for c, h in zip(row, hdr):
+                    if h in cols and isinstance(c.value, str):
+                        parts = [x[1:] for x in c.value.split(";")]
+                        c.value = int(parts[0]) if len(parts) == 1 else ";".join(parts)
+        wb.save(f)
+        code, log = run(ENG / "saf_check.py", f)
+        assert code == 0 and "0 errors" in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

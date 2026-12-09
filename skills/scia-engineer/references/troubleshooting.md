@@ -12,6 +12,8 @@
 | Combination imported empty | Load case names in the combination do not exist, or a linear combination without factors | Check names; use national_standard for code combinations |
 | Decimal comma problems | xlsx written with text numbers | Write numbers as numbers (openpyxl does); never "3,6" strings |
 | Opening not cut | Opening corners not inside the slab or not in its plane | Same z as the slab, fully inside the outline |
+| Client cannot open the .esa | Saved in a newer SCIA than the client's (26 file in 24) | Rebuild from the SAF in the client's version and save there |
+| DWG grid lines or columns missing in cad_extract.py | 天正 (TArch) custom objects are proxies | In 天正: 图形导出 to T3, or explode, then save as DXF again |
 | Student/commercial clash | Project saved with a student licence | Deliver the SAF so a commercial user can rebuild the .esa |
 
 When an import keeps failing: build the same object by hand in SCIA, export it to SAF, compare cell by
