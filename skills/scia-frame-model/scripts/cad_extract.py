@@ -61,27 +61,56 @@ def _find_accoreconsole():
     return sorted(found)[-1] if found else None
 
 
+def _ascii_temp_parent():
+    """Return a writable ASCII-only directory for AutoCAD script/temp files, or None if unavailable."""
+    cands = [Path(tempfile.gettempdir())]
+    if os.name == "nt":
+        drive = os.environ.get("SystemDrive", "C:").rstrip("\\/")
+        cands.append(Path(f"{drive}\\Temp"))
+    for cand in cands:
+        if not str(cand).isascii():
+            continue
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="scia_probe_", dir=str(cand)):
+                pass
+            return cand
+        except OSError:
+            continue
+    return None
+
+
 def _dwg_via_accoreconsole(path: Path, exe: Path):
     """Convert DWG to DXF 2013 in a temporary ASCII directory using AutoCAD Core Console."""
-    with tempfile.TemporaryDirectory(prefix="scia_dwg_") as tmp:
-        td = Path(tmp)
-        src = td / "in.dwg"
-        dst = td / "out.dxf"
-        scr = td / "conv.scr"
-        shutil.copy2(path, src)
-        scr.write_bytes(f"_.FILEDIA 0\r\n_.CMDDIA 0\r\n_.DXFOUT\r\n{dst}\r\nV\r\n2013\r\n16\r\n_.QUIT\r\nY\r\n".encode("ascii"))
-        try:
-            # Fixed local AutoCAD executable with temporary ASCII paths
-            subprocess.run(  # nosec B603
-                [str(exe), "/i", str(src), "/s", str(scr)],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                timeout=120, check=False,
+    parent = _ascii_temp_parent()
+    if parent is None:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="scia_dwg_", dir=str(parent)) as tmp:
+            td = Path(tmp)
+            src = td / "in.dwg"
+            dst = td / "out.dxf"
+            scr = td / "conv.scr"
+            if not (str(src).isascii() and str(dst).isascii()):
+                return None
+            shutil.copy2(path, src)
+            scr.write_bytes(
+                f"_.FILEDIA 0\r\n_.CMDDIA 0\r\n_.DXFOUT\r\n{dst}\r\nV\r\n2013\r\n16\r\n_.QUIT\r\nY\r\n".encode("ascii")
             )
-        except subprocess.TimeoutExpired:
-            return None
-        if not dst.is_file() or dst.stat().st_size == 0:
-            return None
-        return ezdxf.readfile(str(dst))
+            try:
+                # Fixed local AutoCAD executable with temporary ASCII paths
+                subprocess.run(  # nosec B603
+                    [str(exe), "/i", str(src), "/s", str(scr)],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=120, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return None
+            if not dst.is_file() or dst.stat().st_size == 0:
+                return None
+            return ezdxf.readfile(str(dst))
+    except (OSError, UnicodeEncodeError):
+        return None
 
 
 def load(path: Path):

@@ -404,6 +404,27 @@ def test_frame_no_supports_and_fractional_grid():
         assert "1000.000000" in (t / "off.dxf").read_text(encoding="ascii")
 
 
+def test_cad_extract_non_ascii_temp_fallback():
+    import importlib.util
+    if importlib.util.find_spec("ezdxf") is None:
+        return
+    sys.path.insert(0, str(FRM))
+    import cad_extract as ce
+    orig_gettempdir = ce.tempfile.gettempdir
+    orig_parent = ce._ascii_temp_parent
+    try:
+        # Non-ASCII %TEMP% (e.g. Chinese Windows username) must not raise UnicodeEncodeError
+        ce.tempfile.gettempdir = lambda: r"C:\Users\张三\AppData\Local\Temp"
+        p = ce._ascii_temp_parent()
+        assert p is None or str(p).isascii(), p
+        # When no ASCII temp directory is available, _dwg_via_accoreconsole returns None cleanly
+        ce._ascii_temp_parent = lambda: None
+        assert ce._dwg_via_accoreconsole(Path("dummy.dwg"), Path("accoreconsole.exe")) is None
+    finally:
+        ce.tempfile.gettempdir = orig_gettempdir
+        ce._ascii_temp_parent = orig_parent
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:
