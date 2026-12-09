@@ -2,14 +2,22 @@
 
 ## Unreleased
 - `frame_builder.py`: `supports: none` (or `false` / `[]` / `{at: none}`) now skips supports instead of falling
-  back to fixed column bases; grid references split cleanly on fractional axis labels such as `1/2/C`
+  back to fixed column bases; `columns: {at: main}` (or `{x, y, main_only: true}`) and `slabs: {outline: main}`
+  use only the main `grids.x` / `grids.y` lines and skip `extra_x` / `extra_y` auxiliary lines; grid references
+  split cleanly on fractional axis labels such as `1/2/C`
 - `cad_extract.py`: prefer pure axis-line layers (e.g. TArch `DOTE` / `轴线`) over noisy `AXIS` layers when
   both exist, drop non-plan elevation/section single-line clusters, show detected plan titles and sizes in the
   plan list, never generate duplicate fallback grid labels, skip short unlabeled partition lines by default
   (`--keep-unlabeled` to keep), fix `--layers` tagging for `AXIS_TEXT`, print plan origin for CAD overlay, and
-  fall back to local AutoCAD `accoreconsole.exe` on Windows when ODA File Converter is not installed
-- `saf_preview.py`: configure CJK fallback fonts so Chinese model names render cleanly instead of boxes
+  fall back to local AutoCAD `accoreconsole.exe` on Windows when ODA File Converter is not installed (with
+  ASCII temp directory fallback for non-ASCII Windows usernames)
+- `saf_preview.py`: configure CJK fallback fonts so Chinese model names render cleanly instead of boxes;
+  add `--dpi` and `--4k` (3840x2160 16:9 delivery overview sheet)
 - `saf_to_dxf.py`: add `--offset X,Y` to align exported DXF geometry directly over an original CAD plan
+- SCIA 24 real-world import verification (`scia-workflow.md`, `troubleshooting.md`, READMEs): verified SAF 2.0.0
+  import in SCIA Engineer 24.0 (`File > Open from > SAF model`, 0 errors); documented why `Parametric` concrete
+  sections appear under `Ignored` with `NotMapped (0)` in the SAF exchange dialog and recommended concave slab
+  outlines for boundary-touching stair voids
 - `saf_check.py` (and preview, report, DXF, diff that read through it): node, member and load case names
   stored as numbers (1, 2.0) by other exporters now match the '1;2' text in Nodes; before, every member
   was reported as "nodes not found"

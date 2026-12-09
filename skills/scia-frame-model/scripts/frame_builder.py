@@ -98,6 +98,8 @@ class Grid:
             raise ParamError("grids needs both x and y")
         self.x = self._axis(g["x"], "x")
         self.y = self._axis(g["y"], "y")
+        self.main_x = dict(self.x)
+        self.main_y = dict(self.y)
         self.sep = str(g.get("separator", "/"))
         for name, off in (g.get("extra_x") or {}).items():
             self.x[str(name)] = float(off)
@@ -264,9 +266,13 @@ class FrameBuilder:
             at = c.get("at", "all")
             if at == "all":
                 pts = [(x, y) for x in self.grid.x.values() for y in self.grid.y.values()]
+            elif at == "main":
+                pts = [(x, y) for x in self.grid.main_x.values() for y in self.grid.main_y.values()]
             elif isinstance(at, dict) and "x" in at:
                 reg = self.grid.region(at)
-                pts = [(x, y) for x in self.grid.x.values() for y in self.grid.y.values() if inside((x, y), reg)]
+                xs = self.grid.main_x.values() if at.get("main_only") else self.grid.x.values()
+                ys = self.grid.main_y.values() if at.get("main_only") else self.grid.y.values()
+                pts = [(x, y) for x in xs for y in ys if inside((x, y), reg)]
             else:
                 pts = [self.grid.point(p) for p in at]
             for ex in c.get("except") or []:
@@ -387,6 +393,9 @@ class FrameBuilder:
             if outline == "all":
                 outline = {"x": [min(self.grid.x, key=self.grid.x.get), max(self.grid.x, key=self.grid.x.get)],
                            "y": [min(self.grid.y, key=self.grid.y.get), max(self.grid.y, key=self.grid.y.get)]}
+            elif outline == "main":
+                outline = {"x": [min(self.grid.main_x, key=self.grid.main_x.get), max(self.grid.main_x, key=self.grid.main_x.get)],
+                           "y": [min(self.grid.main_y, key=self.grid.main_y.get), max(self.grid.main_y, key=self.grid.main_y.get)]}
             poly = self._with_edge_nodes(self._outline(outline, z))
             name = self.m.add_surface(poly, str(s.get("material", mat_default)), t, "Plate", name=s.get("name"),
                                       layer=s.get("layer", f"Slabs {s['level']}"))

@@ -379,16 +379,16 @@ def test_frame_no_supports_and_fractional_grid():
             "grids:\n"
             "  x: {labels: [1, 2], coords: [0, 7200]}\n"
             "  y: {labels: [A, B], coords: [0, 7200]}\n"
-            "  extra_x: {'1/2': 3600}\n"
+            "  extra_x: {'1/2': 3600, '1a': -1500}\n"
             "storeys: [{name: Base, level: 0}, {name: L1, level: 4200}]\n"
             "sections:\n"
             "  - {name: C600, shape: rect, h: 600, b: 600}\n"
             "  - {name: B300x600, shape: rect, h: 600, b: 300}\n"
             "defaults: {column_section: C600, beam_section: B300x600, slab_thickness: 120}\n"
-            "columns: [{at: all, from: Base, to: L1}]\n"
+            "columns: [{at: main, from: Base, to: L1}]\n"
             "beams: [{level: L1}]\n"
             "extra_beams: [{from: '1/2/A@L1', to: '1/2/B@L1'}]\n"
-            "slabs: [{name: S1, level: L1, outline: all}]\n"
+            "slabs: [{name: S1, level: L1, outline: main}]\n"
             "supports: none\n",
             encoding="utf-8",
         )
@@ -398,6 +398,15 @@ def test_frame_no_supports_and_fractional_grid():
         assert not rep["errors"], rep["errors"]
         assert "StructuralPointSupport" not in rep["counts"], rep["counts"]
         assert any("no supports" in w for w in rep["warnings"]), rep["warnings"]
+        # at: main places 4 columns (only grids.x x grids.y, skipping extra_x); outline: main is 7.2 x 7.2 = 51.84 m2
+        assert abs(rep["member_length_m_by_section"]["C600"] - 4 * 4.2) < 1e-6, rep["member_length_m_by_section"]
+        assert abs(sum(rep["surface_area_m2_by_thickness_mm"].values()) - 51.84) < 1e-3, rep["surface_area_m2_by_thickness_mm"]
+        # Also verify saf_preview --4k produces a 3840x2160 PNG
+        code, log = run(ENG / "saf_preview.py", t / "nosup.xlsx", "-o", t / "p4k.png", "--4k")
+        assert code == 0 and (t / "p4k.png").is_file(), log
+        hdr = (t / "p4k.png").read_bytes()[:24]
+        w, h = int.from_bytes(hdr[16:20], "big"), int.from_bytes(hdr[20:24], "big")
+        assert (w, h) == (3840, 2160), (w, h)
         # Also verify saf_to_dxf --offset
         code, log = run(ENG / "saf_to_dxf.py", t / "nosup.xlsx", "-o", t / "off.dxf", "--mm", "--offset", "1000,2000")
         assert code == 0 and (t / "off.dxf").is_file(), log
