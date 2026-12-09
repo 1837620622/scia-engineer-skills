@@ -141,7 +141,7 @@ def test_versions_agree():
     versions["marketplace"] = mk.get("metadata", {}).get("version")
     for i, pl in enumerate(mk.get("plugins", [])):
         versions[f"marketplace[{i}]"] = pl.get("version")
-    versions["CHANGELOG"] = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M).group(1)
+    versions["CHANGELOG"] = re.search(r"^## (?!Unreleased)(\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M).group(1)
     for readme in ("README.md", "README.en.md"):
         m = re.search(r"badge/version-([0-9.]+)-", (ROOT / readme).read_text(encoding="utf-8"))
         versions[readme] = m.group(1) if m else None
