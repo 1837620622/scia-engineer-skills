@@ -61,6 +61,8 @@ def text_of(e):
         return e.dxf.text.strip(), (e.dxf.insert.x, e.dxf.insert.y)
     if e.dxftype() == "MTEXT":
         return e.plain_text().strip(), (e.dxf.insert.x, e.dxf.insert.y)
+    if e.dxftype() == "ATTRIB":  # grid bubbles drawn as blocks with an attribute for the label
+        return e.dxf.text.strip(), (e.dxf.insert.x, e.dxf.insert.y)
     return None
 
 
@@ -68,6 +70,10 @@ def flat_entities(msp, depth=0):
     """Model-space entities with block references exploded (grid bubbles and columns are often blocks)."""
     for e in msp:
         if e.dxftype() == "INSERT" and depth < 3:
+            for att in getattr(e, "attribs", []):
+                if att.dxf.layer == "0":
+                    att.dxf.layer = e.dxf.layer
+                yield att
             try:
                 for v in e.virtual_entities():
                     if v.dxftype() == "INSERT":
@@ -225,6 +231,10 @@ def main(argv=None):
             print(f"{lay}{tag}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts[lay].items())))
         return 0
 
+    proxies = sum(1 for e in msp if e.dxftype() in ("ACAD_PROXY_ENTITY",) or e.dxftype().startswith("TCH_"))
+    if proxies:
+        print(f"WARNING: {proxies} proxy/TArch objects (天正自定义对象) cannot be read. In 天正 use 文件布图 > "
+              "图形导出 (T3 format) or explode them, then save as DXF again; grid lines and columns may be missing.")
     scale = a.scale or UNIT_TO_MM.get(doc.header.get("$INSUNITS", 0), 1.0)
     is_axis = lambda e: re.search(a.axis_layer, e.dxf.layer, re.I) and not re.search(a.label_layer, e.dxf.layer, re.I)
     axis_segs = [(tuple(c * scale for c in p), tuple(c * scale for c in q))
@@ -286,6 +296,10 @@ def main(argv=None):
           f"({len(on_grid)} on grid points, {len(off_grid)} off grid). Units: x{scale:g} -> mm")
     print("x:", ", ".join(f"{l['label']}@{l['pos'] - x0:.0f}" for l in xl))
     print("y:", ", ".join(f"{l['label']}@{l['pos'] - y0:.0f}" for l in yl))
+    bays = [b["pos"] - a_["pos"] for ls in (xl, yl) for a_, b in zip(ls, ls[1:])]
+    if bays and not (500 <= sorted(bays)[len(bays) // 2] <= 30000):
+        todo.append(f"median bay {sorted(bays)[len(bays) // 2]:.0f} mm looks wrong: the drawing is probably not in mm, rerun with --scale")
+        print("WARNING: bay sizes look wrong for mm; pass --scale (1000 for a drawing in metres)")
     print("column sizes:", ", ".join(f"{k} x{v}" for k, v in sorted(sizes.items())) or "none found (check --column-layer)")
     for ref, sec, dx, dy in on_grid:
         if abs(dx) > 25 or abs(dy) > 25:

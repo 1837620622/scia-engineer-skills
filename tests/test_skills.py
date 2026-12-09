@@ -261,6 +261,46 @@ def test_cad_extract():
         assert not check(t / "p.xlsx")["errors"]
 
 
+
+def test_openapi_version_resolution():
+    import scia_openapi_demo as demo
+    demo.installed_versions = lambda: ["24.0", "25.0", "26.0"]
+    assert demo.resolve_version(None) == "26.0"
+    assert demo.resolve_version("24") == "24.0"
+    assert demo.resolve_version("25.0") == "25.0"
+    assert demo.resolve_version(26.0) == "26.0"
+    try:
+        demo.resolve_version("22")
+    except SystemExit as e:
+        assert "24.0" in str(e)
+    else:
+        raise AssertionError("22 should not resolve")
+
+
+def test_cad_extract_block_labels_in_metres():
+    try:
+        import ezdxf
+    except ImportError:
+        return
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()  # $INSUNITS 6 = metres
+        m = d.modelspace()
+        b = d.blocks.new("AXISBUB")
+        b.add_circle((0, 0), 0.4)
+        b.add_attdef("NO", (0, 0))
+        for i, x in enumerate([0, 6, 12]):
+            m.add_line((x, -1.5), (x, 8.7), dxfattribs={"layer": "轴线"})
+            m.add_blockref("AXISBUB", (x, -2.1), dxfattribs={"layer": "轴号"}).add_auto_attribs({"NO": str(i + 1)})
+        for j, y in enumerate([0, 7.2]):
+            m.add_line((-1.5, y), (13.5, y), dxfattribs={"layer": "轴线"})
+            m.add_blockref("AXISBUB", (-2.1, y), dxfattribs={"layer": "轴号"}).add_auto_attribs({"NO": "AB"[j]})
+        d.saveas(t / "m.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "m.dxf")
+        assert code == 0 and "1@0, 2@6000, 3@12000" in log and "A@0, B@7200" in log, log
+        assert "no label found" not in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

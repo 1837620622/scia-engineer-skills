@@ -68,6 +68,15 @@ Ask which SCIA version opens the file. 21.1 and later (21.1, 22, 22.1, 24, 25, 2
 `SafModel(..., saf_version="1.0.5")` or `--saf-version 1.0.5` (best effort, import a small model first).
 Never write SAF 2.2.0, SCIA does not import it.
 
+| SCIA Engineer | Reads SAF | Write with | Notes |
+| --- | --- | --- | --- |
+| 24 (24.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | classic UI; File > Open from > SAF model |
+| 25 (25.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | same menu path |
+| 26 / 2026 (26.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | new UI, same menu path (SCIA help 26.0) |
+
+A .esa opens only in the version that saved it or a newer one (24 -> 25 -> 26, never back). When the
+client runs 24, finish and save the .esa in 24; a SAF opens in all three.
+
 ## 4. Check before delivering
 
 ```
@@ -92,7 +101,7 @@ references/loads-eurocode.md. State the code, the categories and the values in t
 
 ## 6. Scripting SCIA itself (Windows)
 
-`scripts/scia_openapi_demo.py --scia-version 26.0` builds a beam in the ADM, runs SCIA, calculates
+`scripts/scia_openapi_demo.py --scia-version 24` (or 25, 26; default the newest installed, `--list-versions` to see them) builds a beam in the ADM, runs SCIA, calculates
 and writes internal forces to CSV (adapted from SCIA's MIT-licensed scia-garage example).
 Read references/openapi.md before extending it.
 

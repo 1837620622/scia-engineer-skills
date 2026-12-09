@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- SCIA 24, 25, 26: version table (SAF read range, menu path, .esa only opens in the same or newer version),
+  latest builds and registry keys in setup-and-licences.md, troubleshooting rows for a too-new .esa
+- `scia_openapi_demo.py`: `--scia-version` accepts 24, 24.0, 26 ...; without it the newest installed SCIA is
+  used; `--list-versions`; DLLs missing in some versions are skipped with a note instead of failing
+- `saf_preview.py`: the Z label of the 3D view no longer covers the first plan; plans get X/Y labels
+- `cad_extract.py`: grid labels stored as block attributes, labels and bubbles on layer 0 inside blocks,
+  warning for 天正 proxy objects, warning when bay sizes do not look like mm
 - new: `scia-frame-model/scripts/cad_extract.py` reads a DXF/DWG floor plan (Chinese and AIA layer names,
   blocks exploded, several plans per sheet) into grid lines, columns snapped to grid points and a draft
   params.yaml with every guess under `todo`; DWG through the ODA File Converter; ezdxf is optional
