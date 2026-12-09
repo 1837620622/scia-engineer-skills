@@ -335,6 +335,162 @@ def test_check_numeric_node_names():
         assert code == 0 and "0 errors" in log, log
 
 
+def test_cad_extract_dote_and_unique_labels():
+    try:
+        import ezdxf
+    except ImportError:
+        return
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        # Main plan on DOTE + noisy elevation single line on AXIS + short unlabeled partition line on DOTE
+        for i, x in enumerate([0, 7200, 14400]):
+            m.add_line((x, -1500), (x, 12000), dxfattribs={"layer": "DOTE"})
+            m.add_text(str(i + 1), dxfattribs={"layer": "AXIS_TEXT", "insert": (x, -2100)})
+        # Short unlabeled partition line (len < 0.75 * 13500)
+        m.add_line((3600, 6000), (3600, 12000), dxfattribs={"layer": "DOTE"})
+        # Full-length unlabeled auxiliary line -> must not collide with label '2' or '3'
+        m.add_line((10800, -1500), (10800, 12000), dxfattribs={"layer": "DOTE"})
+        for j, y in enumerate([0, 7200, 10200]):
+            m.add_line((-1500, y), (15900, y), dxfattribs={"layer": "DOTE"})
+            m.add_text("ABC"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (-2100, y)})
+        m.add_text("首层平面图", dxfattribs={"layer": "PUB_TEXT", "insert": (7200, -4000)})
+        # Elevation noise on AXIS far below
+        m.add_line((0, -50000), (14400, -50000), dxfattribs={"layer": "AXIS"})
+        d.saveas(t / "tarch.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "tarch.dxf", "-o", t / "p.yaml")
+        assert code == 0, log
+        assert "首层平面图" in log, log
+        assert "1@0, 2@7200" in log and "3@14400" in log, log
+        # Must build cleanly (no duplicate grid labels overwriting each other)
+        code, log = run(FRM / "frame_builder.py", t / "p.yaml", "-o", t / "p.xlsx")
+        assert code == 0, log
+        assert not check(t / "p.xlsx")["errors"]
+
+
+def test_frame_no_supports_and_fractional_grid():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        p = t / "nosup.yaml"
+        p.write_text(
+            "name: nosup\n"
+            "grids:\n"
+            "  x: {labels: [1, 2], coords: [0, 7200]}\n"
+            "  y: {labels: [A, B], coords: [0, 7200]}\n"
+            "  extra_x: {'1/2': 3600, '1a': -1500}\n"
+            "storeys: [{name: Base, level: 0}, {name: L1, level: 4200}]\n"
+            "sections:\n"
+            "  - {name: C600, shape: rect, h: 600, b: 600}\n"
+            "  - {name: B300x600, shape: rect, h: 600, b: 300}\n"
+            "defaults: {column_section: C600, beam_section: B300x600, slab_thickness: 120}\n"
+            "columns: [{at: main, from: Base, to: L1}]\n"
+            "beams: [{level: L1}]\n"
+            "extra_beams: [{from: '1/2/A@L1', to: '1/2/B@L1'}]\n"
+            "slabs: [{name: S1, level: L1, outline: main}]\n"
+            "supports: none\n",
+            encoding="utf-8",
+        )
+        code, log = run(FRM / "frame_builder.py", p, "-o", t / "nosup.xlsx")
+        assert code == 0, log
+        rep = check(t / "nosup.xlsx")
+        assert not rep["errors"], rep["errors"]
+        assert "StructuralPointSupport" not in rep["counts"], rep["counts"]
+        assert any("no supports" in w for w in rep["warnings"]), rep["warnings"]
+        # at: main places 4 columns (only grids.x x grids.y, skipping extra_x); outline: main is 7.2 x 7.2 = 51.84 m2
+        assert abs(rep["member_length_m_by_section"]["C600"] - 4 * 4.2) < 1e-6, rep["member_length_m_by_section"]
+        assert abs(sum(rep["surface_area_m2_by_thickness_mm"].values()) - 51.84) < 1e-3, rep["surface_area_m2_by_thickness_mm"]
+        # Also verify saf_preview --4k produces a 3840x2160 PNG
+        code, log = run(ENG / "saf_preview.py", t / "nosup.xlsx", "-o", t / "p4k.png", "--4k")
+        assert code == 0 and (t / "p4k.png").is_file(), log
+        hdr = (t / "p4k.png").read_bytes()[:24]
+        w, h = int.from_bytes(hdr[16:20], "big"), int.from_bytes(hdr[20:24], "big")
+        assert (w, h) == (3840, 2160), (w, h)
+        # Also verify saf_to_dxf --offset
+        code, log = run(ENG / "saf_to_dxf.py", t / "nosup.xlsx", "-o", t / "off.dxf", "--mm", "--offset", "1000,2000")
+        assert code == 0 and (t / "off.dxf").is_file(), log
+        assert "1000.000000" in (t / "off.dxf").read_text(encoding="ascii")
+
+
+def test_cad_extract_non_ascii_temp_fallback():
+    import importlib.util
+    if importlib.util.find_spec("ezdxf") is None:
+        return
+    sys.path.insert(0, str(FRM))
+    import cad_extract as ce
+    orig_gettempdir = ce.tempfile.gettempdir
+    orig_parent = ce._ascii_temp_parent
+    try:
+        # Non-ASCII %TEMP% (e.g. Chinese Windows username) must not raise UnicodeEncodeError
+        ce.tempfile.gettempdir = lambda: r"C:\Users\张三\AppData\Local\Temp"
+        p = ce._ascii_temp_parent()
+        assert p is None or str(p).isascii(), p
+        # When no ASCII temp directory is available, _dwg_via_accoreconsole returns None cleanly
+        ce._ascii_temp_parent = lambda: None
+        assert ce._dwg_via_accoreconsole(Path("dummy.dwg"), Path("accoreconsole.exe")) is None
+    finally:
+        ce.tempfile.gettempdir = orig_gettempdir
+        ce._ascii_temp_parent = orig_parent
+
+
+def test_frame_support_type_default_from_defaults():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        p = t / "sup.yaml"
+        p.write_text(
+            "name: sup\n"
+            "grids:\n"
+            "  x: {labels: [1, 2], coords: [0, 6000]}\n"
+            "  y: {labels: [A, B], coords: [0, 6000]}\n"
+            "storeys: [{name: Base, level: 0}, {name: L1, level: 3600}]\n"
+            "sections:\n"
+            "  - {name: C400, shape: rect, h: 400, b: 400}\n"
+            "  - {name: B250x500, shape: rect, h: 500, b: 250}\n"
+            "defaults: {column_section: C400, beam_section: B250x500, support: Hinged}\n"
+            "columns: [{at: all, from: Base, to: L1}]\n"
+            "beams: [{level: L1}]\n"
+            "supports: {at: column_bases}\n",
+            encoding="utf-8",
+        )
+        code, log = run(FRM / "frame_builder.py", p, "-o", t / "sup.xlsx")
+        assert code == 0, log
+        sys.path.insert(0, str(ENG))
+        from saf_check import read_sheets
+        rows = read_sheets(t / "sup.xlsx").get("StructuralPointSupport", [])
+        assert len(rows) == 4, rows
+        assert all("Hinged" in " ".join(str(v) for v in r.values()) for r in rows), rows
+
+
+def test_cad_extract_prefers_dote_skips_elevations_unique_labels():
+    import importlib.util
+    if importlib.util.find_spec("ezdxf") is None:
+        return
+    import ezdxf
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        xs, ys = [0, 7200, 14400, 21600, 28800], [0, 7200, 10200]
+        for i, x in enumerate(xs):
+            m.add_line((x, -2000), (x, 12200), dxfattribs={"layer": "DOTE"})
+            if i:  # first line has no bubble; the others are 1..4, so a fallback "1" would clash
+                m.add_text(str(i), dxfattribs={"layer": "AXIS_TEXT", "insert": (x, -3000), "height": 500})
+        for j, y in enumerate(ys):
+            m.add_line((-2000, y), (30800, y), dxfattribs={"layer": "DOTE"})
+            m.add_text("ABC"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (-3000, y), "height": 500})
+        for k in range(10):  # AXIS noise (ticks) must be ignored when DOTE exists
+            m.add_line((k * 500, -5000), (k * 500 + 300, -5000), dxfattribs={"layer": "AXIS"})
+        for k in range(4):  # elevation: horizontal lines only, not a plan
+            m.add_line((60000, k * 3600), (80000, k * 3600), dxfattribs={"layer": "DOTE"})
+        d.saveas(t / "plan.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf")
+        assert code == 0, log
+        assert "Plan 1" in log and "5 x grid lines, 3 y grid lines" in log, log
+        assert "X1@0" in log and "1@7200" in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

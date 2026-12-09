@@ -7,7 +7,7 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.2.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -34,7 +34,7 @@ The same SAF also opens in Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA and other 
 | Skill | For | Highlights |
 | --- | --- | --- |
 | [`scia-engineer`](skills/scia-engineer/SKILL.md) | Everything SCIA | SAF writer library, SAF validator, PNG preview, take-off and load totals per load case (reaction check), 3D DXF export, model-to-model diff, import route choice (SAF / IFC / AutoConverter / Revit link / DWG / XML), Eurocode loads and combinations, the workflow inside SCIA, OpenAPI + ADM from Python, licences and system requirements |
-| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | Grid buildings, coursework, batches | One `params.yaml` per building: grids, storeys, columns, beams (with excluded atrium regions), cantilever and secondary beams (auto split, hinges), slabs with openings, sloped roofs, walls, supports, area loads, line loads (facades, cladding), point loads, EN combinations; many students or variants in one run |
+| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | Grid buildings, CAD extraction, coursework, batches | `cad_extract.py` reads DWG/DXF plans (including TArch layers, ODA or local Windows AutoCAD fallback) into draft `params.yaml`; one YAML per building: main/auxiliary grids (`at: main`, fractional labels), storeys, columns, beams (with atrium exclusions), cantilever/secondary beams (auto split, hinges), slabs with openings or concave outlines, sloped roofs, walls, supports (or `supports: none` for geometry-only models), area/line/point loads, EN combinations; many variants in one run |
 
 ## Quick start
 
@@ -48,13 +48,18 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 
 # 2. check any SAF file (your own, or exported from SCIA / Revit / AutoConverter)
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+# 4K delivery overview (3840x2160, 3D on the left, storey plans on the right)
+python skills/scia-engineer/scripts/saf_preview.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --4k
 
-# 3. take-off and total load per load case, DXF for CAD overlay, diff of two models
+# 3. take-off and total load per load case, DXF for CAD overlay (use --mm --offset X,Y to align with drawing), diff of two models
 python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
-python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --mm
 python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
 
-# 4. batch: one base building plus variants
+# 4. extract grids and columns from a DWG/DXF floor plan into a draft params.yaml (optional: ezdxf)
+python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o params.yaml
+
+# 5. batch: one base building plus variants
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
@@ -207,9 +212,10 @@ scripts identical and CI checks it.
   installs; a floor is raised only for a security advisory), bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names
   starting with `=` are written as text, never as formulas; batch folder names drop `..` and Windows reserved
   names such as CON or NUL and keep Chinese names. See [SECURITY.md](SECURITY.md) to report a vulnerability
-- the generated SAF files are checked against the format and the official example but have not been imported in
-  every SCIA version; open each model in SCIA and run Check structure data before delivering, and please open an
-  issue if an import fails
+- real-world import check: generated SAF 2.0.0 multi-storey RC frame models have been imported on Windows in
+  SCIA Engineer 24.0 (`File > Open from > SAF model`, 0 errors, exact node/member/surface/section counts);
+  other SCIA versions have not all been tested live, so always run Check structure data and Connect
+  members/nodes in the target SCIA version before delivering, and please open an issue if an import fails
 
 ## FAQ
 

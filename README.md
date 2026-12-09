@@ -7,7 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.2.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -30,7 +30,7 @@
 | 技能 | 用途 | 关键能力 |
 | --- | --- | --- |
 | [`scia-engineer`](skills/scia-engineer/SKILL.md) | SCIA 全能助手 | SAF 读写库，SAF 校验，PNG 预览，工程量和荷载汇总（核对支座反力），导出 3D DXF 套图，两个模型逐项对比，导入路线选择（SAF / IFC / AutoConverter / Revit 插件 / DWG / XML），欧标荷载和组合，SCIA 内操作流程，OpenAPI + ADM Python 调用，授权和系统要求 |
-| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | 轴网框架建模，课设批量建模 | 一个 `params.yaml` 描述整栋楼，轴网、楼层、柱、梁（可挖掉中庭）、悬挑梁和次梁（自动打断、铰接）、楼板开洞、坡屋面、墙、支座、面荷载、线荷载（外墙、檐口）、集中力、EN 组合，多个学生或多个方案一次批量生成 |
+| [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | 轴网框架建模，CAD 提图，课设批量建模 | `cad_extract.py` 从 DWG/DXF（含天正图层，支持 ODA 或本机 AutoCAD 回退）提取轴网与柱网生成草稿；一个 `params.yaml` 描述整栋楼，支持主轴/辅助轴（`at: main`、分数轴号）、楼层、柱、梁（可挖中庭）、悬挑/次梁（自动打断、铰接）、楼板开洞与凹多边形、坡屋面、墙、支座（或 `supports: none` 纯几何模型）、面/线/点荷载与 EN 组合，多方案一次批量生成 |
 
 ## 快速开始
 
@@ -44,13 +44,18 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 
 # 2. 检查任意 SAF 文件（自己写的，或 SCIA / Revit / AutoConverter 导出的）
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+# 交付用 4K 总览图（3840x2160，左 3D 右各层平面）
+python skills/scia-engineer/scripts/saf_preview.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --4k
 
-# 3. 工程量和每个工况总荷载，导出 DXF 套 CAD 图，对比两个模型
+# 3. 工程量和每个工况总荷载，导出 DXF 套 CAD 图（可加 --mm --offset X,Y 直接对齐原图），对比两个模型
 python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
-python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
+python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --mm
 python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
 
-# 4. 批量，一个底稿加多个变体
+# 4. 从 DWG/DXF 图纸提取轴网与柱网草稿（可选依赖 ezdxf）
+python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o params.yaml
+
+# 5. 批量，一个底稿加多个变体
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
@@ -186,7 +191,7 @@ scia-engineer-skills/
 - `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都跑，主测和推荐的是 3.12，其他版本 CI 能过但不做保证，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
 - `saf_check.py` 用官方 HOUSE 示例文件测过，0 错误
 - 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月检查 Actions 和依赖更新（requirements 只写最低版本，保证 3.9 也能装，只有安全漏洞才抬最低版本），CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
-- 注意，脚本生成的 SAF 目前只做了格式校验和对照官方示例，还没在每个 SCIA 版本里实际导入过，交付前务必在 SCIA 里打开检查一遍（Check structure data），发现问题欢迎提 Issue
+- 实机验证：生成的 SAF 2.0.0 实际工程框架模型已在 Windows 本机 SCIA Engineer 24.0 中通过 `File > Open from > SAF model` 实测导入通过（节点、1D 杆件、2D 板与参数化截面数量 100% 吻合，0 错误）；其余 SCIA 版本尚未逐一实机测试，交付前务必在目标版本 SCIA 里打开并运行 Check structure data / Connect members/nodes，发现问题欢迎提 Issue
 
 ## 常见问题
 

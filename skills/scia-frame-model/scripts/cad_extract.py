@@ -17,8 +17,13 @@ Nothing here is a final model: storeys, beams, slabs and sections still come fro
 """
 import argparse
 import math
+import os
 import re
+import shutil
+# Optional local AutoCAD accoreconsole DWG->DXF fallback
+import subprocess  # nosec B404
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -27,9 +32,85 @@ except ImportError:  # pragma: no cover
     sys.exit("cad_extract.py needs ezdxf: pip install ezdxf")
 
 AXIS_RE = r"(^|[-_ ])(axis|axes|grid|dote|zx)([-_ ]|$)|轴线|轴网|定位轴"
+PURE_AXIS_RE = r"(^|[-_ ])(dote|zx)([-_ ]|$)|轴线|轴网|定位轴"
 LABEL_RE = r"axis[-_ ]?(text|num|label)|grid[-_ ]?(iden|text|label)|dote[-_ ]?text|轴号|轴线编号|轴线文字"
 COLUMN_RE = r"(^|[-_ ])(colu|column|cols?)([-_ ]|$)|柱"
+TITLE_KW_RE = re.compile(r"平面|屋面|排水|基础|柱网|梁平法|结构|详图|立面|剖面|plan|floor|roof|framing", re.I)
 UNIT_TO_MM = {0: 1.0, 1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0}
+
+
+def _find_accoreconsole():
+    """Find AutoCAD Core Console (accoreconsole.exe) on Windows as a fallback when ODA is absent."""
+    if os.name != "nt":
+        return None
+    hit = shutil.which("accoreconsole.exe")
+    if hit:
+        return Path(hit)
+    roots = [
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Autodesk",
+        Path(r"D:\autodesk"),
+        Path(r"D:\Autodesk"),
+        Path(r"D:\Program Files\Autodesk"),
+        Path(r"E:\Autodesk"),
+    ]
+    found = []
+    for r in roots:
+        if r.is_dir():
+            for p in r.glob("AutoCAD */accoreconsole.exe"):
+                found.append(p)
+    return sorted(found)[-1] if found else None
+
+
+def _ascii_temp_parent():
+    """Return a writable ASCII-only directory for AutoCAD script/temp files, or None if unavailable."""
+    cands = [Path(tempfile.gettempdir())]
+    if os.name == "nt":
+        drive = os.environ.get("SystemDrive", "C:").rstrip("\\/")
+        cands.append(Path(f"{drive}\\Temp"))
+    for cand in cands:
+        if not str(cand).isascii():
+            continue
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="scia_probe_", dir=str(cand)):
+                pass
+            return cand
+        except OSError:
+            continue
+    return None
+
+
+def _dwg_via_accoreconsole(path: Path, exe: Path):
+    """Convert DWG to DXF 2013 in a temporary ASCII directory using AutoCAD Core Console."""
+    parent = _ascii_temp_parent()
+    if parent is None:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="scia_dwg_", dir=str(parent)) as tmp:
+            td = Path(tmp)
+            src = td / "in.dwg"
+            dst = td / "out.dxf"
+            scr = td / "conv.scr"
+            if not (str(src).isascii() and str(dst).isascii()):
+                return None
+            shutil.copy2(path, src)
+            scr.write_bytes(
+                f"_.FILEDIA 0\r\n_.CMDDIA 0\r\n_.DXFOUT\r\n\"{dst}\"\r\nV\r\n2013\r\n16\r\n_.QUIT\r\nY\r\n".encode("ascii")
+            )
+            try:
+                # Fixed local AutoCAD executable with temporary ASCII paths
+                subprocess.run(  # nosec B603
+                    [str(exe), "/i", str(src), "/s", str(scr)],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=120, check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return None
+            if not dst.is_file() or dst.stat().st_size == 0:
+                return None
+            return ezdxf.readfile(str(dst))
+    except (OSError, UnicodeEncodeError):
+        return None
 
 
 def load(path: Path):
@@ -37,11 +118,17 @@ def load(path: Path):
         try:
             from ezdxf.addons import odafc
         except ImportError:  # pragma: no cover
-            sys.exit("DWG needs ezdxf's odafc add-on and the ODA File Converter")
-        if not odafc.is_installed():
-            sys.exit("DWG input needs the free ODA File Converter (opendesign.com/guestfiles/oda_file_converter). "
-                     "Install it, or save the drawing as DXF in CAD (AutoCAD/天正/中望: 另存为 DXF) and pass the DXF.")
-        return odafc.readfile(str(path))
+            odafc = None
+        if odafc is not None and odafc.is_installed():
+            return odafc.readfile(str(path))
+        exe = _find_accoreconsole()
+        if exe is not None:
+            doc = _dwg_via_accoreconsole(path, exe)
+            if doc is not None:
+                return doc
+        sys.exit("DWG input needs the free ODA File Converter (opendesign.com/guestfiles/oda_file_converter) "
+                 "or a local AutoCAD installation (accoreconsole.exe). Install one, or save the drawing as DXF "
+                 "in CAD (AutoCAD/天正/中望: 另存为 DXF) and pass the DXF.")
     return ezdxf.readfile(str(path))
 
 
@@ -146,9 +233,42 @@ def grid_lines(segs, tol, min_frac):
         res = []
         for grp in cluster([i[0] for i in keep], tol):
             members = [i for i in keep if grp[0] - 1e-9 <= i[0] <= grp[-1] + 1e-9]
-            res.append({"pos": sum(grp) / len(grp), "lo": min(m[2] for m in members), "hi": max(m[3] for m in members)})
+            lo, hi = min(m[2] for m in members), max(m[3] for m in members)
+            res.append({"pos": sum(grp) / len(grp), "lo": lo, "hi": hi, "span": hi - lo, "max_len": longest})
         return res
     return reduce(xs), reduce(ys)
+
+
+def plan_title(plan_box, all_texts):
+    """Best-effort title text sitting under (or just inside) a plan bounding box."""
+    x0, y0, x1, y1 = plan_box
+    cx = (x0 + x1) / 2
+    w = max(x1 - x0, 1000.0)
+    h = max(y1 - y0, 1000.0)
+    cands = []
+    for txt, (tx, ty) in all_texts:
+        s = txt.replace("\n", " ").strip()
+        if not (2 <= len(s) <= 40) or re.fullmatch(r"[0-9.+\-%\s:]+", s):
+            continue
+        # Title typically sits below the plan (within 0.65 * height) and horizontally centred
+        if x0 - 0.15 * w <= tx <= x1 + 0.15 * w and y0 - max(0.65 * h, 10000) <= ty <= y0 + 2000:
+            score = abs(tx - cx) * 0.3 + abs(ty - (y0 - 3000))
+            if TITLE_KW_RE.search(s):
+                score -= 100000
+            cands.append((score, s))
+    return min(cands)[1] if cands else ""
+
+
+def _unique_label(preferred, taken, prefix):
+    if preferred not in taken:
+        taken.add(preferred)
+        return preferred
+    k = 1
+    while f"{prefix}{k}" in taken:
+        k += 1
+    lbl = f"{prefix}{k}"
+    taken.add(lbl)
+    return lbl
 
 
 def label_lines(lines, texts, horizontal_axis, reach):
@@ -215,6 +335,8 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=50, help="mm: grid lines closer than this are one line")
     ap.add_argument("--snap", type=float, default=600, help="mm: column centre to grid point snap distance")
     ap.add_argument("--scale", type=float, help="drawing units -> mm (default from $INSUNITS, else 1)")
+    ap.add_argument("--keep-unlabeled", action="store_true",
+                    help="keep short unlabeled partition/secondary grid lines alongside labeled main grid lines")
     ap.add_argument("-o", "--out", help="write a draft params.yaml")
     ap.add_argument("--name", default="Model from CAD")
     a = ap.parse_args(argv)
@@ -228,9 +350,10 @@ def main(argv=None):
             counts.setdefault(e.dxf.layer, {}).setdefault(e.dxftype(), 0)
             counts[e.dxf.layer][e.dxftype()] += 1
         for lay in sorted(counts):
-            tag = (" [grid]" if re.search(a.axis_layer, lay, re.I) else "") + \
-                  (" [labels]" if re.search(a.label_layer, lay, re.I) else "") + \
-                  (" [columns]" if re.search(a.column_layer, lay, re.I) else "")
+            is_lbl = bool(re.search(a.label_layer, lay, re.I))
+            is_grd = bool(re.search(a.axis_layer, lay, re.I)) and not is_lbl
+            is_col = bool(re.search(a.column_layer, lay, re.I))
+            tag = (" [grid]" if is_grd else "") + (" [labels]" if is_lbl else "") + (" [columns]" if is_col else "")
             print(f"{lay}{tag}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts[lay].items())))
         return 0
 
@@ -241,18 +364,45 @@ def main(argv=None):
         print(f"WARNING: {proxies} proxy/TArch objects (天正自定义对象) cannot be read. In 天正 use 文件布图 > "
               "图形导出 (T3 format) or explode them, then save as DXF again; grid lines and columns may be missing.")
     scale = a.scale or UNIT_TO_MM.get(doc.header.get("$INSUNITS", 0), 1.0)
-    is_axis = lambda e: re.search(a.axis_layer, e.dxf.layer, re.I) and not re.search(a.label_layer, e.dxf.layer, re.I)
+    is_label_layer = lambda lay: bool(re.search(a.label_layer, lay, re.I))
+    # When default axis regex is used and dedicated axis-line layers (e.g. TArch DOTE / 轴线) exist,
+    # prefer them over AXIS (which in Chinese drawings often holds bubbles, dimension ticks and elevation lines).
+    eff_axis_re = a.axis_layer
+    if a.axis_layer == AXIS_RE:
+        pure_segs = [1 for e in ents if re.search(PURE_AXIS_RE, e.dxf.layer, re.I) and not is_label_layer(e.dxf.layer)
+                     for _ in segments(e)]
+        if len(pure_segs) >= 4:
+            eff_axis_re = PURE_AXIS_RE
+    is_axis = lambda e: bool(re.search(eff_axis_re, e.dxf.layer, re.I)) and not is_label_layer(e.dxf.layer)
     axis_segs = [(tuple(c * scale for c in p), tuple(c * scale for c in q))
                  for e in ents if is_axis(e) for p, q in segments(e)]
     if not axis_segs:
         sys.exit("No grid lines found. Run with --layers and pass the grid layer with --axis-layer.")
-    plans = find_plans(axis_segs, gap=3000)
+    raw_plans = find_plans(axis_segs, gap=3000)
+    # Keep clusters that actually form a 2D grid (>= 2 lines in both X and Y) and drop elevation/section single lines
+    valid_plans = []
+    for p in raw_plans:
+        pxl, pyl = grid_lines(p[4], a.tol, 0.3)
+        if len(pxl) >= 2 and len(pyl) >= 2:
+            valid_plans.append(p)
+    plans = valid_plans or raw_plans
+    all_texts = []
+    for e in ents:
+        t = text_of(e)
+        if t and t[0] and not is_label_layer(e.dxf.layer):
+            all_texts.append((t[0], (t[1][0] * scale, t[1][1] * scale)))
     if a.plan is None and len(plans) > 1:
         print(f"{len(plans)} plans in model space (largest first). Pick one with --plan N:")
         for i, p in enumerate(plans, 1):
-            print(f"  {i}: x {p[0]:.0f}..{p[2]:.0f}  y {p[1]:.0f}..{p[3]:.0f} mm, {len(p[4])} grid segments")
-        print("Tip: the plan title text (一层平面图, 二层结构平面 ...) sits under each plan; open the DXF to match them.")
+            title = plan_title(p[:4], all_texts)
+            t_tag = f" [{title}]" if title else ""
+            w_m, h_m = (p[2] - p[0]) / 1000.0, (p[3] - p[1]) / 1000.0
+            print(f"  {i}:{t_tag} x {p[0]:.0f}..{p[2]:.0f}  y {p[1]:.0f}..{p[3]:.0f} mm ({w_m:.1f}x{h_m:.1f} m), {len(p[4])} grid segments")
+        if len(raw_plans) > len(plans):
+            print(f"  ({len(raw_plans) - len(plans)} non-plan clusters with <2 X or Y grid lines skipped, e.g. elevations/sections)")
         return 0
+    if a.plan is not None and not (1 <= a.plan <= len(plans)):
+        sys.exit(f"--plan {a.plan} out of range (1..{len(plans)})")
     plan = plans[(a.plan or 1) - 1]
     box = (plan[0] - 2000, plan[1] - 2000, plan[2] + 2000, plan[3] + 2000)
     xl, yl = grid_lines(plan[4], a.tol, 0.3)
@@ -260,7 +410,7 @@ def main(argv=None):
     texts = []
     for e in ents:
         t = text_of(e)
-        if t and t[0] and len(t[0]) <= 6 and (re.search(a.label_layer, e.dxf.layer, re.I) or is_axis(e)):
+        if t and t[0] and len(t[0]) <= 6 and (is_label_layer(e.dxf.layer) or is_axis(e)):
             x, y = t[1][0] * scale, t[1][1] * scale
             if box[0] - 3000 <= x <= box[2] + 3000 and box[1] - 3000 <= y <= box[3] + 3000:
                 texts.append((t[0], (x, y)))
@@ -269,13 +419,30 @@ def main(argv=None):
     label_lines(yl, texts, False, reach)
 
     todo = []
+    # Drop short unlabeled partition/auxiliary grid lines when >= 2 labeled main grid lines exist on the axis
+    if not a.keep_unlabeled:
+        for axis_name, lines_ref in (("x", xl), ("y", yl)):
+            labeled = [ln for ln in lines_ref if "label" in ln]
+            if len(labeled) >= 2:
+                kept = []
+                for ln in lines_ref:
+                    if "label" in ln or ln["span"] >= 0.75 * ln["max_len"]:
+                        kept.append(ln)
+                    else:
+                        todo.append(f"unlabeled short {axis_name} auxiliary line at {ln['pos']:.0f} (len {ln['span']:.0f} mm) "
+                                    "skipped as partition line; pass --keep-unlabeled to keep")
+                lines_ref[:] = kept
+
+    x_taken = {ln["label"] for ln in xl if "label" in ln}
     for i, ln in enumerate(xl, 1):
         if "label" not in ln:
-            ln["label"] = str(i)
-            todo.append(f"x grid line at {ln['pos']:.0f} has no label found, named {i}")
+            ln["label"] = _unique_label(str(i), x_taken, "X")
+            todo.append(f"x grid line at {ln['pos']:.0f} has no label found, named {ln['label']}")
+    y_taken = {ln["label"] for ln in yl if "label" in ln}
     for i, ln in enumerate(yl):
         if "label" not in ln:
-            ln["label"] = chr(ord("A") + i) if i < 26 else f"Y{i + 1}"
+            pref = chr(ord("A") + i) if i < 26 else f"Y{i + 1}"
+            ln["label"] = _unique_label(pref, y_taken, "Y")
             todo.append(f"y grid line at {ln['pos']:.0f} has no label found, named {ln['label']}")
     x0 = xl[0]["pos"] if xl else 0
     y0 = yl[0]["pos"] if yl else 0
@@ -297,8 +464,10 @@ def main(argv=None):
         else:
             off_grid.append((cx - x0, cy - y0, sec))
 
-    print(f"Plan {a.plan or 1}: {len(xl)} x grid lines, {len(yl)} y grid lines, {len(cols)} columns "
-          f"({len(on_grid)} on grid points, {len(off_grid)} off grid). Units: x{scale:g} -> mm")
+    title = plan_title(plan[:4], all_texts)
+    t_str = f" [{title}]" if title else ""
+    print(f"Plan {a.plan or 1}{t_str}: {len(xl)} x grid lines, {len(yl)} y grid lines, {len(cols)} columns "
+          f"({len(on_grid)} on grid points, {len(off_grid)} off grid). Units: x{scale:g} -> mm, origin=({x0:.1f}, {y0:.1f}) mm")
     print("x:", ", ".join(f"{l['label']}@{l['pos'] - x0:.0f}" for l in xl))
     print("y:", ", ".join(f"{l['label']}@{l['pos'] - y0:.0f}" for l in yl))
     bays = [b["pos"] - a_["pos"] for ls in (xl, yl) for a_, b in zip(ls, ls[1:])]
