@@ -16,7 +16,7 @@ Unknown keys are ignored, so comment freely. Errors name the key to fix.
 | `sections` | yes | list, below |
 | `defaults` | no | `column_section`, `beam_section`, `slab_thickness`, `slab_material`, `support` |
 | `columns`, `beams`, `extra_beams`, `slabs`, `roofs`, `walls` | as needed | below |
-| `supports` | no | default fixed supports at all column bases |
+| `supports` | no | default fixed supports at all column bases; set `supports: none` (or `[]` / `false`) for no supports |
 | `loads` | no | below; omit for geometry only |
 | `todo` | no | list of assumptions; printed and written to the batch summary |
 
@@ -34,7 +34,7 @@ grids:
 ## Points
 | Form | Example | Meaning |
 | --- | --- | --- |
-| grid ref | `"3/E"` or `[3, E]` | intersection of x line 3 and y line E |
+| grid ref | `"3/E"`, `"1/2/C"` or `[3, E]` | intersection of x and y grid lines (fractional labels like `1/2` match known axis keys) |
 | coordinates | `[12600, 9000]` | plain numbers are mm |
 | offset | `{at: "1/A", dx: -2000, dy: 0}` | intersection plus offset |
 | with level (3D) | `"3/E@L1"`, `[3, E, L1]`, `{at: "3/E", z: L1, dz: 1500}` | level = storey name or mm |
@@ -52,7 +52,9 @@ grids:
 ```
 
 ## columns (list of rules)
-`{at: all | region | [points], from: storey, to: storey, section?, except: [points or regions], layer?}`
+`{at: all | main | region | [points], from: storey, to: storey, section?, except: [points or regions], layer?}`
+`all` includes `extra_x` / `extra_y` intersections; use `main` (or `{x: [..], y: [..], main_only: true}`) to place
+columns only on the main `grids.x` / `grids.y` lines when `extra_x` / `extra_y` are auxiliary beam/partition lines.
 A column from Base to Roof is split at every storey in between.
 
 ## beams (list of rules, one per level)
@@ -65,7 +67,10 @@ lies strictly inside an `except` region is left out, so the atrium edge beams st
 `level` is used for points without their own level. Cantilevers: from a grid point to an offset point.
 
 ## slabs
-`{name?, level, outline: all | region | [points], thickness?, material?, openings: [region or points], layer?}`
+`{name?, level, outline: all | main | region | [points], thickness?, material?, openings: [region or points], layer?}`
+`main` covers only the main `grids.x` / `grids.y` extent (ignoring outside `extra_x` / `extra_y` lines).
+For a void that touches the outer slab boundary (such as a stair shaft against an exterior grid line),
+trace a concave outer polygon around the void instead of placing an edge-touching opening.
 Give slabs a `name` when loads must target them by name.
 
 ## roofs, walls

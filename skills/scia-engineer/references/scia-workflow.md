@@ -6,8 +6,11 @@ described. Steps are the same in both.
 
 1. **Project data.** Code (EC-EN plus national annex), materials, structure type (General XYZ for
    3D frames), functionality (switch on Concrete, Steel, Dynamics ... only what is needed).
-2. **Import.** File > Open from > SAF model. Read the import log: unmapped materials or sections
-   are reported there; map them to SCIA library items (C30/37, S 355, HEB300 ...).
+2. **Import.** File > Open from > SAF model. In the SAF exchange dialog, map any `NotMapped` materials
+   or rolled steel (`Manufactured`) sections to SCIA library items (C25/30, C30/37, S 355, HEB300 ...).
+   Note: `Parametric` cast-in-place sections (Rectangle, Circle) appear under the `Ignored` tab with
+   `NotMapped (0)` and a green status bar in SCIA 24 — this is normal because SCIA imports them directly
+   by their parametric dimensions; click OK and check the import log ("Loaded correctly").
 3. **Check structure data.** Run it, fix duplicate nodes, zero-length members, members on top
    of each other.
 4. **Connect members/nodes.** Connects beams that cross or end on slabs/other members. Without it

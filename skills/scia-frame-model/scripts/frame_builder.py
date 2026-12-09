@@ -98,6 +98,8 @@ class Grid:
             raise ParamError("grids needs both x and y")
         self.x = self._axis(g["x"], "x")
         self.y = self._axis(g["y"], "y")
+        self.main_x = dict(self.x)
+        self.main_y = dict(self.y)
         self.sep = str(g.get("separator", "/"))
         for name, off in (g.get("extra_x") or {}).items():
             self.x[str(name)] = float(off)
@@ -142,7 +144,16 @@ class Grid:
             dx, dy = float(spec.get("dx", 0)), float(spec.get("dy", 0))
             spec = spec.get("at")
         if isinstance(spec, str) and self.sep in spec:
-            a, b = spec.split(self.sep, 1)
+            # Prefer a split matching known axis labels so fractional labels like '1/2' work with separator '/'
+            parts = spec.split(self.sep)
+            matched = None
+            for i in range(1, len(parts)):
+                cand_a = self.sep.join(parts[:i])
+                cand_b = self.sep.join(parts[i:])
+                if cand_a in self.x and cand_b in self.y:
+                    matched = (cand_a, cand_b)
+                    break
+            a, b = matched if matched else spec.split(self.sep, 1)
         elif isinstance(spec, (list, tuple)) and len(spec) >= 2:
             a, b = spec[0], spec[1]
         else:
@@ -255,9 +266,13 @@ class FrameBuilder:
             at = c.get("at", "all")
             if at == "all":
                 pts = [(x, y) for x in self.grid.x.values() for y in self.grid.y.values()]
+            elif at == "main":
+                pts = [(x, y) for x in self.grid.main_x.values() for y in self.grid.main_y.values()]
             elif isinstance(at, dict) and "x" in at:
                 reg = self.grid.region(at)
-                pts = [(x, y) for x in self.grid.x.values() for y in self.grid.y.values() if inside((x, y), reg)]
+                xs = self.grid.main_x.values() if at.get("main_only") else self.grid.x.values()
+                ys = self.grid.main_y.values() if at.get("main_only") else self.grid.y.values()
+                pts = [(x, y) for x in xs for y in ys if inside((x, y), reg)]
             else:
                 pts = [self.grid.point(p) for p in at]
             for ex in c.get("except") or []:
@@ -378,6 +393,9 @@ class FrameBuilder:
             if outline == "all":
                 outline = {"x": [min(self.grid.x, key=self.grid.x.get), max(self.grid.x, key=self.grid.x.get)],
                            "y": [min(self.grid.y, key=self.grid.y.get), max(self.grid.y, key=self.grid.y.get)]}
+            elif outline == "main":
+                outline = {"x": [min(self.grid.main_x, key=self.grid.main_x.get), max(self.grid.main_x, key=self.grid.main_x.get)],
+                           "y": [min(self.grid.main_y, key=self.grid.main_y.get), max(self.grid.main_y, key=self.grid.main_y.get)]}
             poly = self._with_edge_nodes(self._outline(outline, z))
             name = self.m.add_surface(poly, str(s.get("material", mat_default)), t, "Plate", name=s.get("name"),
                                       layer=s.get("layer", f"Slabs {s['level']}"))
@@ -400,8 +418,18 @@ class FrameBuilder:
 
     # --------------------------------------------------------------- supports
     def _supports(self):
-        sp = self.P.get("supports") or {"at": "column_bases", "type": self.d.get("support", "Fixed")}
-        typ = sp.get("type", "Fixed")
+        if "supports" in self.P:
+            sp = self.P["supports"]
+            if sp is None or sp is False or sp == [] or (isinstance(sp, str) and sp.strip().lower() in ("none", "off", "false", "")):
+                return
+            if not isinstance(sp, dict):
+                raise ParamError(f"supports must be a mapping, 'none' or []; got {sp!r}")
+            at = sp.get("at", "column_bases")
+            if at is None or at is False or at == [] or (isinstance(at, str) and at.strip().lower() in ("none", "off", "false", "")):
+                return
+        else:
+            sp = {"at": "column_bases", "type": self.d.get("support", "Fixed")}
+        typ = sp.get("type") or self.d.get("support", "Fixed")
         if sp.get("at", "column_bases") == "column_bases":
             lowest = min(self.col_points) if self.col_points else self.base
             pts = [self.P3(p, lowest) for p in sorted(self.col_points.get(lowest, set()))]

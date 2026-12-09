@@ -34,12 +34,13 @@ def _layer(s: str) -> str:
 
 
 class Dxf:
-    def __init__(self, scale: float):
+    def __init__(self, scale: float, offset: Tuple[float, float] = (0.0, 0.0)):
         self.k = scale
+        self.ox, self.oy = offset
         self.e: List[str] = []
 
     def _xyz(self, p: Point, base: int = 10) -> List[str]:
-        return [str(base), f"{p[0] * self.k:.6f}", str(base + 10), f"{p[1] * self.k:.6f}", str(base + 20), f"{p[2] * self.k:.6f}"]
+        return [str(base), f"{p[0] * self.k + self.ox:.6f}", str(base + 10), f"{p[1] * self.k + self.oy:.6f}", str(base + 20), f"{p[2] * self.k:.6f}"]
 
     def line(self, a: Point, b: Point, layer: str):
         self.e += ["0", "LINE", "8", _layer(layer)] + self._xyz(a, 10) + self._xyz(b, 11)
@@ -61,11 +62,11 @@ class Dxf:
         path.write_text("\n".join(body) + "\n", encoding="ascii", errors="replace")
 
 
-def export(saf: Path, out: Path, mm: bool = False, labels: bool = True) -> Path:
+def export(saf: Path, out: Path, mm: bool = False, labels: bool = True, offset: Tuple[float, float] = (0.0, 0.0)) -> Path:
     S = read_sheets(saf)
     nodes = {str(r["Name"]): (_num(r["Coordinate X [m]"]), _num(r["Coordinate Y [m]"]), _num(r["Coordinate Z [m]"]))
              for r in S.get("StructuralPointConnection", [])}
-    d = Dxf(1000.0 if mm else 1.0)
+    d = Dxf(1000.0 if mm else 1.0, offset=offset)
     for r in S.get("StructuralCurveMember", []):
         p = [nodes[n] for n in split(r.get("Nodes")) if n in nodes]
         for a, b in zip(p, p[1:]):
@@ -93,12 +94,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("saf", type=Path)
     ap.add_argument("-o", "--out", type=Path)
     ap.add_argument("--mm", action="store_true", help="write millimetres instead of metres")
+    ap.add_argument("--offset", default="0,0", help="X,Y offset added after scaling (in output units) to align with a CAD plan")
     ap.add_argument("--no-labels", action="store_true")
     a = ap.parse_args(argv)
     if not a.saf.is_file():
         print(f"ERROR file not found: {a.saf}")
         return 1
-    out = export(a.saf, a.out or a.saf.with_suffix(".dxf"), a.mm, not a.no_labels)
+    try:
+        ox, oy = (float(v.strip()) for v in a.offset.split(",", 1))
+    except ValueError:
+        print(f"ERROR invalid --offset {a.offset!r} (expected X,Y)")
+        return 2
+    out = export(a.saf, a.out or a.saf.with_suffix(".dxf"), a.mm, not a.no_labels, offset=(ox, oy))
     print(f"written {out}")
     return 0
 

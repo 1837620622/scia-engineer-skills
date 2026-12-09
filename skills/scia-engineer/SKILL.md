@@ -5,7 +5,7 @@ license: MIT
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.2.0"
+  version: "1.3.0"
   saf-version: "2.0.0"
 ---
 
