@@ -2,4 +2,4 @@
 openpyxl>=3.1.2
 PyYAML>=6.0.1
 defusedxml>=0.7.1   # openpyxl uses it automatically: protects against malicious xlsx (XML bombs)
-matplotlib>=3.5     # optional, only for PNG previews
+matplotlib>=3.11.2     # optional, only for PNG previews
