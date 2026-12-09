@@ -228,6 +228,39 @@ def test_safe_filenames():
         assert not (Path(t) / "escape").exists()
 
 
+def test_cad_extract():
+    try:
+        import ezdxf
+    except ImportError:
+        return  # optional dependency
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        xs, ys = [0, 6000, 13200], [0, 7200]
+        for ox in (0, 60000):  # two plans side by side, like a Chinese drawing sheet
+            for i, x in enumerate(xs):
+                m.add_line((ox + x, -1500), (ox + x, 8700), dxfattribs={"layer": "DOTE"})
+                m.add_text(str(i + 1), dxfattribs={"layer": "AXIS_TEXT", "insert": (ox + x, -2100)})
+            for j, y in enumerate(ys):
+                m.add_line((ox - 1500, y), (ox + 14700, y), dxfattribs={"layer": "DOTE"})
+                m.add_text("AB"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (ox - 2100, y)})
+            for x in xs:
+                for y in ys:
+                    m.add_lwpolyline([(ox + x - 250, y - 250), (ox + x + 250, y - 250), (ox + x + 250, y + 250),
+                                      (ox + x - 250, y + 250)], close=True, dxfattribs={"layer": "COLU"})
+        d.saveas(t / "plan.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf")
+        assert code == 0 and "2 plans" in log, log
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf", "--plan", "1", "-o", t / "p.yaml")
+        assert code == 0 and "6 columns (6 on grid points" in log, log
+        assert "1@0, 2@6000, 3@13200" in log and "A@0, B@7200" in log, log
+        code, log = run(FRM / "frame_builder.py", t / "p.yaml", "-o", t / "p.xlsx")
+        assert code == 0, log
+        assert not check(t / "p.xlsx")["errors"]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

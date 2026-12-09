@@ -16,7 +16,13 @@ SAF with `saf_writer.py` directly. This skill is for grid buildings, alone or in
 
 ## Workflow
 
-1. **Read the drawings into numbers.** Grid labels and spacings in both directions, storey levels,
+1. **Read the drawings into numbers.** With a CAD plan (DWG/DXF), start with
+   `python scripts/cad_extract.py plan.dxf --layers`, then `cad_extract.py plan.dxf` to list the plans
+   in model space and `cad_extract.py plan.dxf --plan N -o params.yaml` for a draft: grid labels and
+   coordinates, columns snapped to grid points, column sizes, off-grid columns as TODO. DWG needs the
+   free ODA File Converter, or save as DXF in CAD first. A Revit .rvt cannot be read by a script:
+   ask for the plans as DWG or an IFC (import routes: the scia-engineer skill, its interop reference).
+   Then, from the drawings by hand: Grid labels and spacings in both directions, storey levels,
    where columns stop, voids/atriums, roof shape, cantilevers, wall lines. Check sums: the spacings
    must add up to the overall dimensions on the drawing. When two dimensions on the drawings
    disagree, do not pick one silently: put both in `todo` and ask the user which one wins.
@@ -67,6 +73,7 @@ takes seconds, so quote and plan by drawings, not by files.
 
 | Script | Job |
 | --- | --- |
+| scripts/cad_extract.py | DXF/DWG floor plan -> grid lines, columns, draft params.yaml |
 | scripts/frame_builder.py | params.yaml -> SAF xlsx + report (+ PNG) |
 | scripts/batch.py | many jobs, variants, summary table |
 | scripts/saf_writer.py | SAF writer library (same as in scia-engineer) |
@@ -77,6 +84,22 @@ takes seconds, so quote and plan by drawings, not by files.
 | scripts/saf_diff.py | differences between two SAF files (variants, students' models) |
 
 All scripts print `--help`. Errors name the YAML key to fix.
+
+## Model-only jobs (只做模型)
+
+When the client asks for "the model only" in a given SCIA version (for example 24):
+- Deliverable is the `.esa` saved in exactly that version, plus the SAF xlsx and the preview. A newer
+  SCIA saves files the older one cannot open, so finish it on a PC with that version installed.
+  SCIA 24 (and 21.1 to 26) reads the default SAF 2.0.0; no flag needed.
+- "Model" means geometry, sections, materials and supports. Loads and combinations only when the
+  client says so; otherwise leave `loads` out and say so in the delivery.
+- Architectural drawings (建筑图) show walls and rooms, not the structure. Take columns and grids from
+  the plans, beams from the structural drawings (结构图/梁平法) when there are any; when there are
+  none, every beam and section is an assumption and goes under `todo`.
+- Drawings from China use GB grades (C30, HRB400, Q355). Model with the nearest EN class and list the
+  mapping in `todo` (GB Cxx is a cube strength: C30 -> C25/30; Q355 -> S355).
+- In SCIA after opening: Check structure data, Connect members/nodes, save as .esa. Calculation is
+  not part of a model-only job unless agreed.
 
 ## Rules
 

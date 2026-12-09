@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- new: `scia-frame-model/scripts/cad_extract.py` reads a DXF/DWG floor plan (Chinese and AIA layer names,
+  blocks exploded, several plans per sheet) into grid lines, columns snapped to grid points and a draft
+  params.yaml with every guess under `todo`; DWG through the ODA File Converter; ezdxf is optional
+- frame-model skill: "model-only jobs" section (deliver .esa in the client's version, architectural vs
+  structural drawings, GB to EN material mapping, no loads unless agreed)
+- interop: an architectural .rvt needs Revit itself, export plans to DWG or the model to IFC; DWG route
+  points to cad_extract.py; SCIA 24 listed with the versions that read SAF 2.0.0
 - CI: actions/checkout 7.0.1 and actions/setup-python 7.1.0, still pinned to commit SHAs
 - Dependabot keeps requirement floors (`increase-if-necessary`) so Python 3.9 keeps installing
 - README (both languages): 3.12 is the main tested version, other Pythons pass CI without guarantee
