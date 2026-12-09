@@ -95,7 +95,7 @@ def _dwg_via_accoreconsole(path: Path, exe: Path):
                 return None
             shutil.copy2(path, src)
             scr.write_bytes(
-                f"_.FILEDIA 0\r\n_.CMDDIA 0\r\n_.DXFOUT\r\n{dst}\r\nV\r\n2013\r\n16\r\n_.QUIT\r\nY\r\n".encode("ascii")
+                f"_.FILEDIA 0\r\n_.CMDDIA 0\r\n_.DXFOUT\r\n\"{dst}\"\r\nV\r\n2013\r\n16\r\n_.QUIT\r\nY\r\n".encode("ascii")
             )
             try:
                 # Fixed local AutoCAD executable with temporary ASCII paths

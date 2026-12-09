@@ -149,7 +149,7 @@ def draw(path: Path, out: Path, labels: bool = False, dpi: int = 130, uhd: bool 
             f"{path.stem}   |   {len(members)} 1D members, {len(polys)} 2D members, {len(supports)} supports",
             fontsize=13, fontweight="bold", y=0.965,
         )
-        fig.savefig(out, dpi=max(dpi, 240))
+        fig.savefig(out, dpi=240)  # 16 x 9 in at 240 dpi is exactly 3840 x 2160
     else:
         ncols = 1 + max(1, len(show_levels))
         fig = plt.figure(figsize=(6 * ncols, 6))
@@ -176,6 +176,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not a.file.is_file():
         print(f"file not found: {a.file}")
         return 1
+    if a.dpi <= 0:
+        print(f"ERROR --dpi must be positive, got {a.dpi}")
+        return 2
+    if a.uhd and a.dpi != 130:
+        print("note: --4k always writes 3840x2160, --dpi is ignored")
     out = a.out or a.file.with_name(a.file.stem + "_preview.png")
     print(f"written {draw(a.file, out, a.labels, dpi=a.dpi, uhd=a.uhd)}")
     return 0

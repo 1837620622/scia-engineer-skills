@@ -434,6 +434,63 @@ def test_cad_extract_non_ascii_temp_fallback():
         ce._ascii_temp_parent = orig_parent
 
 
+def test_frame_support_type_default_from_defaults():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        p = t / "sup.yaml"
+        p.write_text(
+            "name: sup\n"
+            "grids:\n"
+            "  x: {labels: [1, 2], coords: [0, 6000]}\n"
+            "  y: {labels: [A, B], coords: [0, 6000]}\n"
+            "storeys: [{name: Base, level: 0}, {name: L1, level: 3600}]\n"
+            "sections:\n"
+            "  - {name: C400, shape: rect, h: 400, b: 400}\n"
+            "  - {name: B250x500, shape: rect, h: 500, b: 250}\n"
+            "defaults: {column_section: C400, beam_section: B250x500, support: Hinged}\n"
+            "columns: [{at: all, from: Base, to: L1}]\n"
+            "beams: [{level: L1}]\n"
+            "supports: {at: column_bases}\n",
+            encoding="utf-8",
+        )
+        code, log = run(FRM / "frame_builder.py", p, "-o", t / "sup.xlsx")
+        assert code == 0, log
+        sys.path.insert(0, str(ENG))
+        from saf_check import read_sheets
+        rows = read_sheets(t / "sup.xlsx").get("StructuralPointSupport", [])
+        assert len(rows) == 4, rows
+        assert all("Hinged" in " ".join(str(v) for v in r.values()) for r in rows), rows
+
+
+def test_cad_extract_prefers_dote_skips_elevations_unique_labels():
+    import importlib.util
+    if importlib.util.find_spec("ezdxf") is None:
+        return
+    import ezdxf
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        xs, ys = [0, 7200, 14400, 21600, 28800], [0, 7200, 10200]
+        for i, x in enumerate(xs):
+            m.add_line((x, -2000), (x, 12200), dxfattribs={"layer": "DOTE"})
+            if i:  # first line has no bubble; the others are 1..4, so a fallback "1" would clash
+                m.add_text(str(i), dxfattribs={"layer": "AXIS_TEXT", "insert": (x, -3000), "height": 500})
+        for j, y in enumerate(ys):
+            m.add_line((-2000, y), (30800, y), dxfattribs={"layer": "DOTE"})
+            m.add_text("ABC"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (-3000, y), "height": 500})
+        for k in range(10):  # AXIS noise (ticks) must be ignored when DOTE exists
+            m.add_line((k * 500, -5000), (k * 500 + 300, -5000), dxfattribs={"layer": "AXIS"})
+        for k in range(4):  # elevation: horizontal lines only, not a plan
+            m.add_line((60000, k * 3600), (80000, k * 3600), dxfattribs={"layer": "DOTE"})
+        d.saveas(t / "plan.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "plan.dxf")
+        assert code == 0, log
+        assert "Plan 1" in log and "5 x grid lines, 3 y grid lines" in log, log
+        assert "X1@0" in log and "1@7200" in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 - 2026-12-09
+- Review fixes: `cad_extract.py` quotes the DXFOUT file name in the AutoCAD Core Console script, so an ASCII
+  temp path with spaces (`C:\Users\John Smith\...`) no longer cuts the file name; `frame_builder.py`
+  `supports: {at: ...}` without `type` now uses `defaults.support` like the implicit default instead of always
+  Fixed; `saf_preview.py --4k` is always exactly 3840x2160 (a larger `--dpi` no longer changes the size) and
+  `--dpi` must be positive
+- tests: support type from defaults; cad_extract prefers DOTE over noisy AXIS, skips elevation clusters and
+  never repeats an existing grid label
 - `frame_builder.py`: `supports: none` (or `false` / `[]` / `{at: none}`) now skips supports instead of falling
   back to fixed column bases; `columns: {at: main}` (or `{x, y, main_only: true}`) and `slabs: {outline: main}`
   use only the main `grids.x` / `grids.y` lines and skip `extra_x` / `extra_y` auxiliary lines; grid references

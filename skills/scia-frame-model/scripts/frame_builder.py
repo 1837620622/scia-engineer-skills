@@ -429,7 +429,7 @@ class FrameBuilder:
                 return
         else:
             sp = {"at": "column_bases", "type": self.d.get("support", "Fixed")}
-        typ = sp.get("type", "Fixed")
+        typ = sp.get("type") or self.d.get("support", "Fixed")
         if sp.get("at", "column_bases") == "column_bases":
             lowest = min(self.col_points) if self.col_points else self.base
             pts = [self.P3(p, lowest) for p in sorted(self.col_points.get(lowest, set()))]
