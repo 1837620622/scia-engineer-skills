@@ -142,7 +142,16 @@ class Grid:
             dx, dy = float(spec.get("dx", 0)), float(spec.get("dy", 0))
             spec = spec.get("at")
         if isinstance(spec, str) and self.sep in spec:
-            a, b = spec.split(self.sep, 1)
+            # Prefer a split matching known axis labels so fractional labels like '1/2' work with separator '/'
+            parts = spec.split(self.sep)
+            matched = None
+            for i in range(1, len(parts)):
+                cand_a = self.sep.join(parts[:i])
+                cand_b = self.sep.join(parts[i:])
+                if cand_a in self.x and cand_b in self.y:
+                    matched = (cand_a, cand_b)
+                    break
+            a, b = matched if matched else spec.split(self.sep, 1)
         elif isinstance(spec, (list, tuple)) and len(spec) >= 2:
             a, b = spec[0], spec[1]
         else:
@@ -400,7 +409,17 @@ class FrameBuilder:
 
     # --------------------------------------------------------------- supports
     def _supports(self):
-        sp = self.P.get("supports") or {"at": "column_bases", "type": self.d.get("support", "Fixed")}
+        if "supports" in self.P:
+            sp = self.P["supports"]
+            if sp is None or sp is False or sp == [] or (isinstance(sp, str) and sp.strip().lower() in ("none", "off", "false", "")):
+                return
+            if not isinstance(sp, dict):
+                raise ParamError(f"supports must be a mapping, 'none' or []; got {sp!r}")
+            at = sp.get("at", "column_bases")
+            if at is None or at is False or at == [] or (isinstance(at, str) and at.strip().lower() in ("none", "off", "false", "")):
+                return
+        else:
+            sp = {"at": "column_bases", "type": self.d.get("support", "Fixed")}
         typ = sp.get("type", "Fixed")
         if sp.get("at", "column_bases") == "column_bases":
             lowest = min(self.col_points) if self.col_points else self.base

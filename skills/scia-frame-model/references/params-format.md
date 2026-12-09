@@ -16,7 +16,7 @@ Unknown keys are ignored, so comment freely. Errors name the key to fix.
 | `sections` | yes | list, below |
 | `defaults` | no | `column_section`, `beam_section`, `slab_thickness`, `slab_material`, `support` |
 | `columns`, `beams`, `extra_beams`, `slabs`, `roofs`, `walls` | as needed | below |
-| `supports` | no | default fixed supports at all column bases |
+| `supports` | no | default fixed supports at all column bases; set `supports: none` (or `[]` / `false`) for no supports |
 | `loads` | no | below; omit for geometry only |
 | `todo` | no | list of assumptions; printed and written to the batch summary |
 

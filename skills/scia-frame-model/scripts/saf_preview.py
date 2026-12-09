@@ -21,6 +21,10 @@ from typing import Dict, List, Optional, Tuple
 try:
     import matplotlib
     matplotlib.use("Agg")
+    matplotlib.rcParams["font.sans-serif"] = [
+        "Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "DejaVu Sans"
+    ]
+    matplotlib.rcParams["axes.unicode_minus"] = False
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 except ImportError:  # pragma: no cover
@@ -54,7 +58,7 @@ def load(path: Path):
                 for r in S.get("StructuralSurfaceMember", [])]
     openings = [[xyz[n] for n in split(r.get("Nodes")) if n in xyz] for r in S.get("StructuralSurfaceMemberOpening", [])]
     supports = [xyz[r["Node"]] for r in S.get("StructuralPointSupport", []) if r.get("Node") in xyz]
-    levels = sorted({round(float(r.get("Height level [m]") or 0), 3) for r in S.get("StructuralStorey", [])})
+    levels = sorted({round(float(to_float(r.get("Height level [m]")) or 0), 3) for r in S.get("StructuralStorey", [])})
     if not levels:
         levels = sorted({round(p[2], 3) for p in xyz.values()})
     return members, surfaces, openings, supports, levels

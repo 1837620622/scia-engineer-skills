@@ -335,6 +335,75 @@ def test_check_numeric_node_names():
         assert code == 0 and "0 errors" in log, log
 
 
+def test_cad_extract_dote_and_unique_labels():
+    try:
+        import ezdxf
+    except ImportError:
+        return
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        d = ezdxf.new()
+        d.header["$INSUNITS"] = 4
+        m = d.modelspace()
+        # Main plan on DOTE + noisy elevation single line on AXIS + short unlabeled partition line on DOTE
+        for i, x in enumerate([0, 7200, 14400]):
+            m.add_line((x, -1500), (x, 12000), dxfattribs={"layer": "DOTE"})
+            m.add_text(str(i + 1), dxfattribs={"layer": "AXIS_TEXT", "insert": (x, -2100)})
+        # Short unlabeled partition line (len < 0.75 * 13500)
+        m.add_line((3600, 6000), (3600, 12000), dxfattribs={"layer": "DOTE"})
+        # Full-length unlabeled auxiliary line -> must not collide with label '2' or '3'
+        m.add_line((10800, -1500), (10800, 12000), dxfattribs={"layer": "DOTE"})
+        for j, y in enumerate([0, 7200, 10200]):
+            m.add_line((-1500, y), (15900, y), dxfattribs={"layer": "DOTE"})
+            m.add_text("ABC"[j], dxfattribs={"layer": "AXIS_TEXT", "insert": (-2100, y)})
+        m.add_text("首层平面图", dxfattribs={"layer": "PUB_TEXT", "insert": (7200, -4000)})
+        # Elevation noise on AXIS far below
+        m.add_line((0, -50000), (14400, -50000), dxfattribs={"layer": "AXIS"})
+        d.saveas(t / "tarch.dxf")
+        code, log = run(FRM / "cad_extract.py", t / "tarch.dxf", "-o", t / "p.yaml")
+        assert code == 0, log
+        assert "首层平面图" in log, log
+        assert "1@0, 2@7200" in log and "3@14400" in log, log
+        # Must build cleanly (no duplicate grid labels overwriting each other)
+        code, log = run(FRM / "frame_builder.py", t / "p.yaml", "-o", t / "p.xlsx")
+        assert code == 0, log
+        assert not check(t / "p.xlsx")["errors"]
+
+
+def test_frame_no_supports_and_fractional_grid():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        p = t / "nosup.yaml"
+        p.write_text(
+            "name: nosup\n"
+            "grids:\n"
+            "  x: {labels: [1, 2], coords: [0, 7200]}\n"
+            "  y: {labels: [A, B], coords: [0, 7200]}\n"
+            "  extra_x: {'1/2': 3600}\n"
+            "storeys: [{name: Base, level: 0}, {name: L1, level: 4200}]\n"
+            "sections:\n"
+            "  - {name: C600, shape: rect, h: 600, b: 600}\n"
+            "  - {name: B300x600, shape: rect, h: 600, b: 300}\n"
+            "defaults: {column_section: C600, beam_section: B300x600, slab_thickness: 120}\n"
+            "columns: [{at: all, from: Base, to: L1}]\n"
+            "beams: [{level: L1}]\n"
+            "extra_beams: [{from: '1/2/A@L1', to: '1/2/B@L1'}]\n"
+            "slabs: [{name: S1, level: L1, outline: all}]\n"
+            "supports: none\n",
+            encoding="utf-8",
+        )
+        code, log = run(FRM / "frame_builder.py", p, "-o", t / "nosup.xlsx")
+        assert code == 0, log
+        rep = check(t / "nosup.xlsx")
+        assert not rep["errors"], rep["errors"]
+        assert "StructuralPointSupport" not in rep["counts"], rep["counts"]
+        assert any("no supports" in w for w in rep["warnings"]), rep["warnings"]
+        # Also verify saf_to_dxf --offset
+        code, log = run(ENG / "saf_to_dxf.py", t / "nosup.xlsx", "-o", t / "off.dxf", "--mm", "--offset", "1000,2000")
+        assert code == 0 and (t / "off.dxf").is_file(), log
+        assert "1000.000000" in (t / "off.dxf").read_text(encoding="ascii")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

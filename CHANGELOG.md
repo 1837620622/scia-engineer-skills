@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- `frame_builder.py`: `supports: none` (or `false` / `[]` / `{at: none}`) now skips supports instead of falling
+  back to fixed column bases; grid references split cleanly on fractional axis labels such as `1/2/C`
+- `cad_extract.py`: prefer pure axis-line layers (e.g. TArch `DOTE` / `轴线`) over noisy `AXIS` layers when
+  both exist, drop non-plan elevation/section single-line clusters, show detected plan titles and sizes in the
+  plan list, never generate duplicate fallback grid labels, skip short unlabeled partition lines by default
+  (`--keep-unlabeled` to keep), fix `--layers` tagging for `AXIS_TEXT`, print plan origin for CAD overlay, and
+  fall back to local AutoCAD `accoreconsole.exe` on Windows when ODA File Converter is not installed
+- `saf_preview.py`: configure CJK fallback fonts so Chinese model names render cleanly instead of boxes
+- `saf_to_dxf.py`: add `--offset X,Y` to align exported DXF geometry directly over an original CAD plan
 - `saf_check.py` (and preview, report, DXF, diff that read through it): node, member and load case names
   stored as numbers (1, 2.0) by other exporters now match the '1;2' text in Nodes; before, every member
   was reported as "nodes not found"
