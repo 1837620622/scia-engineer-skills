@@ -301,6 +301,40 @@ def test_cad_extract_block_labels_in_metres():
         assert "no label found" not in log, log
 
 
+
+def test_auto_names_skip_hand_given_names():
+    from saf_writer import SafModel
+    m = SafModel("t")
+    m.node(0, 0, 0, name="N2")
+    assert m.node(1, 0, 0) == "N1" and m.node(2, 0, 0) == "N3"
+
+
+def test_check_numeric_node_names():
+    from openpyxl import load_workbook
+    from saf_writer import SafModel
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "num.xlsx"
+        m = SafModel("t")
+        m.add_material("C30/37")
+        m.add_rect_section("R", "C30/37", 500, 300)
+        m.add_member((0, 0, 0), (0, 0, 3), "R", "Column")
+        m.add_point_support((0, 0, 0))
+        m.save(f)
+        wb = load_workbook(f)  # exporters that write node names as numbers: 1 instead of 'N1'
+        for title, cols in (("StructuralPointConnection", ("Name",)), ("StructuralPointSupport", ("Node",)),
+                            ("StructuralCurveMember", ("Begin node", "End node", "Nodes"))):
+            ws = wb[title]
+            hdr = [c.value for c in ws[1]]
+            for row in ws.iter_rows(min_row=2):
+                for c, h in zip(row, hdr):
+                    if h in cols and isinstance(c.value, str):
+                        parts = [x[1:] for x in c.value.split(";")]
+                        c.value = int(parts[0]) if len(parts) == 1 else ";".join(parts)
+        wb.save(f)
+        code, log = run(ENG / "saf_check.py", f)
+        assert code == 0 and "0 errors" in log, log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

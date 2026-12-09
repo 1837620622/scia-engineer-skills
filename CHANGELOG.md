@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- `saf_check.py` (and preview, report, DXF, diff that read through it): node, member and load case names
+  stored as numbers (1, 2.0) by other exporters now match the '1;2' text in Nodes; before, every member
+  was reported as "nodes not found"
+- `saf_writer.py`: automatic names skip names given by hand (node N2 given, next automatic is N3, not a
+  duplicate error)
+- `cad_extract.py`: a block that cannot be exploded is reported instead of silently dropped (bandit B112)
 - SCIA 24, 25, 26: version table (SAF read range, menu path, .esa only opens in the same or newer version),
   latest builds and registry keys in setup-and-licences.md, troubleshooting rows for a too-new .esa
 - `scia_openapi_demo.py`: `--scia-version` accepts 24, 24.0, 26 ...; without it the newest installed SCIA is

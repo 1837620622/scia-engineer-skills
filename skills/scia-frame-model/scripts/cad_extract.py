@@ -66,6 +66,9 @@ def text_of(e):
     return None
 
 
+SKIPPED = []  # blocks that could not be exploded
+
+
 def flat_entities(msp, depth=0):
     """Model-space entities with block references exploded (grid bubbles and columns are often blocks)."""
     for e in msp:
@@ -82,8 +85,8 @@ def flat_entities(msp, depth=0):
                         if v.dxf.layer == "0":
                             v.dxf.layer = e.dxf.layer  # entities on layer 0 take the block's layer
                         yield v
-            except Exception:
-                continue
+            except Exception as exc:  # a broken block must not stop the whole plan
+                SKIPPED.append(f"{e.dxf.name}: {exc.__class__.__name__}")
         else:
             yield e
 
@@ -231,6 +234,8 @@ def main(argv=None):
             print(f"{lay}{tag}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts[lay].items())))
         return 0
 
+    if SKIPPED:
+        print(f"WARNING: {len(SKIPPED)} block references could not be exploded: {', '.join(sorted(set(SKIPPED))[:5])}")
     proxies = sum(1 for e in msp if e.dxftype() in ("ACAD_PROXY_ENTITY",) or e.dxftype().startswith("TCH_"))
     if proxies:
         print(f"WARNING: {proxies} proxy/TArch objects (天正自定义对象) cannot be read. In 天正 use 文件布图 > "

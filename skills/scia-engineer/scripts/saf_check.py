@@ -146,6 +146,10 @@ def _normalise(sheet: str, hdr: List[str]) -> List[Tuple[str, Optional[float]]]:
     return out
 
 
+NAME_COLS = {"Name", "Node", "Member", "2D Member", "Reference node", "Reference member", "Load case",
+             "Load group", "Material", "Cross section", "Begin node", "End node", "Nodes"}
+
+
 def read_sheets(path: Path) -> Dict[str, List[Dict[str, object]]]:
     """All sheets as lists of dicts, normalised to SAF 2.0.0 metric headers.
 
@@ -185,6 +189,9 @@ def read_sheets(path: Path) -> Dict[str, List[Dict[str, object]]]:
                 if h in d and v in (None, ""):
                     continue
                 d[h] = v
+            for k in NAME_COLS.intersection(d):  # names typed as numbers (1, 2.0) must match '1', '2' in Nodes
+                if isinstance(d[k], (int, float)) and not isinstance(d[k], bool):
+                    d[k] = str(int(d[k])) if float(d[k]).is_integer() else str(d[k])
             recs.append(d)
         if title == "StructuralCurveMember":
             for d in recs:
