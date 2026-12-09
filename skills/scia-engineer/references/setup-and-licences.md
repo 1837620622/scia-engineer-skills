@@ -6,6 +6,12 @@
 - Minimum: Intel i5 / AMD Ryzen 5, 16 GB RAM, OpenGL 2.1 graphics with 256 MB, 5 GB free SSD space.
 - Recommended: i7 / Ryzen 7, 32 GB RAM or more, 4 GB graphics memory.
 
+## Versions 24, 25, 26
+- Latest builds on scia.net downloads (Dec 2026): 24.0.3015, 25.0.5008, 26.0.5012. Older releases sit
+  under "Older SCIA Engineer versions" on the same page; installs side by side.
+- Projects are only backward compatible: 24 files open in 25 and 26, 25 files never open in 24.
+- Registry key for scripts: HKCU\Software\SCIA\ESA\24.0 (25.0, 26.0), created at first start.
+
 ## Student licence (scia.net/en/education, EULA)
 - Free for students and teachers, one year, renewable.
 - Apply on the SCIA student licence form with the university e-mail. Universities whose mail domain

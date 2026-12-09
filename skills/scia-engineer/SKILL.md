@@ -19,6 +19,7 @@ Work from files and scripts, not from clicking. The default path is: parameters 
 | What the user has | Route | Read |
 | --- | --- | --- |
 | Hand sketch, PDF/CAD plan, grid dimensions, a coursework brief | Write a SAF with `scripts/saf_writer.py` (or the `scia-frame-model` skill for grid buildings) | references/saf-format.md |
+| DWG/DXF plans (with or without a Revit model) | `scia-frame-model/scripts/cad_extract.py` -> draft params.yaml -> `frame_builder.py` | references/interop.md |
 | Revit model with structural columns, beams, floors (analytical model) | Free CADS Revit-SCIA link, Revit and SCIA on one Windows PC | references/interop.md |
 | IFC from any BIM tool | SCIA AutoConverter (IFC -> SAF) or File > Import IFC in SCIA | references/interop.md |
 | An existing SAF / exported model to review | `scripts/saf_check.py`, `saf_preview.py`, `saf_report.py`, `saf_to_dxf.py` | this file, section 4 |
@@ -63,9 +64,18 @@ File > Open from > SAF model (SCIA help, no extra licence module needed for SAF,
 Then in SCIA: Check structure data, Connect members/nodes, Mesh, Linear calculation, Results.
 Details, the order of steps and what to screenshot for a report: references/scia-workflow.md.
 Errors on import: references/troubleshooting.md.
-Ask which SCIA version opens the file. 21.1 and later: the default SAF 2.0.0. 19.1, 20.0, 21.0:
+Ask which SCIA version opens the file. 21.1 and later (21.1, 22, 22.1, 24, 25, 26, 2027): the default SAF 2.0.0. 19.1, 20.0, 21.0:
 `SafModel(..., saf_version="1.0.5")` or `--saf-version 1.0.5` (best effort, import a small model first).
 Never write SAF 2.2.0, SCIA does not import it.
+
+| SCIA Engineer | Reads SAF | Write with | Notes |
+| --- | --- | --- | --- |
+| 24 (24.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | classic UI; File > Open from > SAF model |
+| 25 (25.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | same menu path |
+| 26 / 2026 (26.0.x) | 1.0.5 to 2.1.0 | default 2.0.0 | new UI, same menu path (SCIA help 26.0) |
+
+A .esa opens only in the version that saved it or a newer one (24 -> 25 -> 26, never back). When the
+client runs 24, finish and save the .esa in 24; a SAF opens in all three.
 
 ## 4. Check before delivering
 
@@ -91,7 +101,7 @@ references/loads-eurocode.md. State the code, the categories and the values in t
 
 ## 6. Scripting SCIA itself (Windows)
 
-`scripts/scia_openapi_demo.py --scia-version 26.0` builds a beam in the ADM, runs SCIA, calculates
+`scripts/scia_openapi_demo.py --scia-version 24` (or 25, 26; default the newest installed, `--list-versions` to see them) builds a beam in the ADM, runs SCIA, calculates
 and writes internal forces to CSV (adapted from SCIA's MIT-licensed scia-garage example).
 Read references/openapi.md before extending it.
 

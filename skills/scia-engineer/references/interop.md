@@ -16,9 +16,9 @@ Whether a student licence includes sen.11 is not confirmed; test it before promi
 | Dimensions, sketches, coursework brief | SAF written by script | `scripts/saf_writer.py`, or the `scia-frame-model` skill. Works on any OS. |
 | SAF from another program (Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA, Archicad, Allplan ...) | File > Open from > SAF model | "Update from SAF" also exists to merge changes into an open model. |
 | Revit with an analytical model | CADS Revit SCIA Engineer Link (free plug-in, Revit ribbon tab CADS) | Revit and SCIA on the same Windows PC; SCIA does not need to be authorised on the Revit side. Only the analytical model transfers, architectural elements do not. Build 750 (Sept 2026): Revit 2026/2027 with SCIA 2027/26.0. Build 745: SCIA 26.0/25.0. Download: scia.net/en/scia-engineer/downloads (SCIA Engineer Plugins). |
-| Revit without analytical elements (architectural model) | Ask for an IFC, try SCIA AutoConverter, else rebuild from the plans by script | Walls/floors of an architectural model are often not usable as an analysis model. |
+| Revit without analytical elements (architectural model) | Ask for an IFC, try SCIA AutoConverter, else rebuild from the plans by script | Walls/floors of an architectural model are often not usable as an analysis model. A .rvt file is binary and needs Revit itself: no script or coding agent reads it. With Revit on hand, export each floor plan to DWG (File > Export > CAD Formats) or the whole model to IFC. |
 | IFC | SCIA AutoConverter (IFC -> SAF analytical model) or File > Import > IFC | AutoConverter has a free online SAF viewer, handy to check a SAF without SCIA. |
-| DWG/DXF plan | Import as a background drawing, draw over it, or read grid dimensions and script a SAF | |
+| DWG/DXF plan | `scia-frame-model/scripts/cad_extract.py` reads grids and columns into a draft params.yaml; or import as a background drawing in SCIA and draw over it | DWG needs the free ODA File Converter (or save as DXF in CAD). One Chinese DWG often holds several plans side by side; the script lists them, pick one with `--plan`. |
 | Tekla, Archicad | Tekla link (BIM links module), Archicad SCIA add-on (exports via SAF) | |
 | Existing .esa to modify by script | ESA XML (File > Update from > XML) or the OpenAPI | senpy: SCIA add-on that writes SCIA XML from Python (nodes, beams, supports). |
 

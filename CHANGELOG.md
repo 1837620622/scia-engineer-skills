@@ -1,6 +1,26 @@
 # Changelog
 
 ## Unreleased
+- `saf_check.py` (and preview, report, DXF, diff that read through it): node, member and load case names
+  stored as numbers (1, 2.0) by other exporters now match the '1;2' text in Nodes; before, every member
+  was reported as "nodes not found"
+- `saf_writer.py`: automatic names skip names given by hand (node N2 given, next automatic is N3, not a
+  duplicate error)
+- `cad_extract.py`: a block that cannot be exploded is reported instead of silently dropped (bandit B112)
+- SCIA 24, 25, 26: version table (SAF read range, menu path, .esa only opens in the same or newer version),
+  latest builds and registry keys in setup-and-licences.md, troubleshooting rows for a too-new .esa
+- `scia_openapi_demo.py`: `--scia-version` accepts 24, 24.0, 26 ...; without it the newest installed SCIA is
+  used; `--list-versions`; DLLs missing in some versions are skipped with a note instead of failing
+- `saf_preview.py`: the Z label of the 3D view no longer covers the first plan; plans get X/Y labels
+- `cad_extract.py`: grid labels stored as block attributes, labels and bubbles on layer 0 inside blocks,
+  warning for 天正 proxy objects, warning when bay sizes do not look like mm
+- new: `scia-frame-model/scripts/cad_extract.py` reads a DXF/DWG floor plan (Chinese and AIA layer names,
+  blocks exploded, several plans per sheet) into grid lines, columns snapped to grid points and a draft
+  params.yaml with every guess under `todo`; DWG through the ODA File Converter; ezdxf is optional
+- frame-model skill: "model-only jobs" section (deliver .esa in the client's version, architectural vs
+  structural drawings, GB to EN material mapping, no loads unless agreed)
+- interop: an architectural .rvt needs Revit itself, export plans to DWG or the model to IFC; DWG route
+  points to cad_extract.py; SCIA 24 listed with the versions that read SAF 2.0.0
 - CI: actions/checkout 7.0.1 and actions/setup-python 7.1.0, still pinned to commit SHAs
 - Dependabot keeps requirement floors (`increase-if-necessary`) so Python 3.9 keeps installing
 - README (both languages): 3.12 is the main tested version, other Pythons pass CI without guarantee

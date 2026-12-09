@@ -13,8 +13,9 @@ Requirements (Windows only)
   * SCIA Engineer installed and licensed on this PC (OpenAPI availability on student
     licences is not confirmed here: try it, and read the error if it refuses)
   * 64-bit Python matching the SCIA bitness, pip install pythonnet psutil
-  * --scia-version must match the registry key HKCU\\Software\\SCIA\\ESA\\<version>
-    (look it up with regedit; for example 24.0, 25.0, 26.0)
+  * --scia-version picks the installed SCIA (registry key HKCU\\Software\\SCIA\\ESA\\<version>):
+    24, 24.0, 25, 26.0 ... all work; leave it out to use the newest installed one, or run
+    --list-versions. Tested key names: 24.0, 25.0, 26.0 (SCIA Engineer 24, 25, 2026)
 
 Usage
     python scia_openapi_demo.py --scia-version 26.0 --span 6000 --load -10 --out results
@@ -43,6 +44,48 @@ ADM_DLLS = [
 OPENAPI_DLLS = ["SCIA.OpenAPI.dll"]  # must come from the installation folder, not OpenAPI_dll
 
 
+def installed_versions():
+    """Version keys under HKCU\\Software\\SCIA\\ESA that have an Admin\\Dir entry, oldest first."""
+    import winreg
+    found = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Software\\SCIA\\ESA") as root:
+            i = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(root, i)
+                except OSError:
+                    break
+                i += 1
+                try:
+                    winreg.OpenKey(root, f"{name}\\Admin\\Dir").Close()
+                    found.append(name)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+    def key(v):
+        return tuple(int(x) if x.isdigit() else 0 for x in v.split("."))
+    return sorted(found, key=key)
+
+
+def resolve_version(wanted):
+    have = installed_versions()
+    if not have:
+        raise SystemExit("No SCIA Engineer found under HKCU\\Software\\SCIA\\ESA. Start SCIA once with this Windows user.")
+    if not wanted:
+        return have[-1]
+    w = str(wanted).strip()
+    for cand in (w, w + ".0", w.rstrip("0").rstrip(".") if "." in w else w):
+        if cand in have:
+            return cand
+    same_major = [v for v in have if v.split(".")[0] == w.split(".")[0]]
+    if same_major:
+        return same_major[-1]
+    raise SystemExit(f"SCIA {w} not installed for this user; installed: {', '.join(have)}")
+
+
 def scia_paths(version: str):
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, f"Software\\SCIA\\ESA\\{version}\\Admin\\Dir") as key:
@@ -51,8 +94,14 @@ def scia_paths(version: str):
     return install, temp, install / "OpenAPI_dll"
 
 
+OPTIONAL_DLLS = {"System.ValueTuple.dll", "AutoMapper.Extensions.EnumMapping.dll"}  # not shipped by every version
+
+
 def add_references(install: Path, openapi: Path) -> None:
-    import clr
+    try:
+        import clr
+    except ImportError:
+        raise SystemExit("pip install pythonnet (64-bit Python, same bitness as SCIA)")
     sys.path.extend([str(install), str(openapi)])
     for dll in ADM_DLLS + OPENAPI_DLLS:
         for folder in (install, openapi):
@@ -61,7 +110,10 @@ def add_references(install: Path, openapi: Path) -> None:
                 clr.AddReference(str(f))
                 break
         else:
-            raise FileNotFoundError(f"{dll} not found in {install} or {openapi}")
+            if dll in OPTIONAL_DLLS:
+                print(f"note: {dll} not in this SCIA version, skipped")
+                continue
+            raise FileNotFoundError(f"{dll} not found in {install} or {openapi}; is this SCIA version older than 21.1?")
 
 
 def find(adm_model, name):
@@ -153,6 +205,8 @@ def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
     if os.name != "nt":
         print("SCIA Engineer OpenAPI runs on Windows only. Use saf_writer.py on other systems.")
         return 2
+    version = resolve_version(version)
+    print(f"SCIA Engineer registry key {version}")
     install, temp, openapi = scia_paths(version)
     add_references(install, openapi)
     model = build_model(span, load)
@@ -214,12 +268,19 @@ def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build, calculate and read back a beam with the SCIA OpenAPI.")
-    ap.add_argument("--scia-version", required=True, help="registry version key, e.g. 26.0")
+    ap.add_argument("--scia-version", help="24, 25, 26.0 ...; default: newest installed")
+    ap.add_argument("--list-versions", action="store_true", help="print the installed SCIA versions and stop")
     ap.add_argument("--span", type=float, default=6000, help="beam span in mm")
     ap.add_argument("--load", type=float, default=-10, help="line load in kN/m (negative = down)")
     ap.add_argument("--out", type=Path, default=Path("results"))
     ap.add_argument("--show", action="store_true", help="show the SCIA window")
     a = ap.parse_args()
+    if a.list_versions:
+        if os.name != "nt":
+            print("Windows only")
+            return 2
+        print("\n".join(installed_versions()) or "none")
+        return 0
     return run(a.scia_version, a.span, a.load, a.out, a.show)
 
 

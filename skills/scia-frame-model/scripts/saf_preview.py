@@ -115,7 +115,10 @@ def draw(path: Path, out: Path, labels: bool = False) -> Path:
         a.set_aspect("equal", adjustable="datalim")
         a.set_title(f"plan at z = {z:g} m", fontsize=9)
         a.grid(True, linewidth=0.3)
-    fig.tight_layout()
+        a.set_xlabel("X [m]", fontsize=8)
+        a.set_ylabel("Y [m]", fontsize=8)
+    # tight_layout ignores 3D axis labels, so the Z label used to sit on top of the first plan
+    fig.subplots_adjust(left=0.02, right=0.98, bottom=0.08, top=0.9, wspace=0.3)
     fig.savefig(out, dpi=130)
     plt.close(fig)
     return out

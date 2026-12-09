@@ -183,8 +183,12 @@ class SafModel:
 
     # ------------------------------------------------------------------ helpers
     def _next(self, prefix: str) -> str:
-        self._counters[prefix] = self._counters.get(prefix, 0) + 1
-        return f"{prefix}{self._counters[prefix]}"
+        """Next free automatic name; skips names the caller already chose (N3 given by hand, then auto)."""
+        while True:
+            self._counters[prefix] = self._counters.get(prefix, 0) + 1
+            cand = f"{prefix}{self._counters[prefix]}"
+            if not any(cand in names for names in self._names.values()):
+                return cand
 
     def _id(self, sheet: str, name: str) -> str:
         return str(uuid.uuid5(_NS, f"{self.name}|{sheet}|{name}"))
