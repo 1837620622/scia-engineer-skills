@@ -68,19 +68,132 @@ def split(v) -> List[str]:
     return [s.strip() for s in str(v).split(";") if s.strip()] if v not in (None, "") else []
 
 
+# Unit factors to SI base (m, N, Pa, kg, rad). Files exported in imperial units or with other
+# metric prefixes are converted to the metric columns of SAF 2.0.0 the scripts work in.
+_UNITS = {
+    "m": ("L", 1.0), "mm": ("L", 1e-3), "cm": ("L", 1e-2), "ft": ("L", 0.3048), "in": ("L", 0.0254),
+    "m2": ("A", 1.0), "mm2": ("A", 1e-6), "cm2": ("A", 1e-4), "ft2": ("A", 0.09290304), "in2": ("A", 6.4516e-4),
+    "m4": ("I", 1.0), "mm4": ("I", 1e-12), "cm4": ("I", 1e-8), "in4": ("I", 4.162314e-7), "ft4": ("I", 8.630975e-3),
+    "n": ("F", 1.0), "kn": ("F", 1e3), "mn": ("F", 1e6), "kip": ("F", 4448.2216), "lbf": ("F", 4.4482216),
+    "kn/m": ("Q", 1e3), "n/m": ("Q", 1.0), "kip/ft": ("Q", 14593.903), "lbf/ft": ("Q", 14.593903), "kip/in": ("Q", 175126.84),
+    "kn/m2": ("P", 1e3), "n/m2": ("P", 1.0), "kpa": ("P", 1e3), "mpa": ("P", 1e6), "gpa": ("P", 1e9),
+    "n/mm2": ("P", 1e6), "ksf": ("P", 47880.26), "kip/ft2": ("P", 47880.26), "psf": ("P", 47.880259),
+    "lbf/ft2": ("P", 47.880259), "ksi": ("P", 6894757.3), "psi": ("P", 6894.7573),
+    "kg/m3": ("D", 1.0), "lb/ft3": ("D", 16.018463), "pcf": ("D", 16.018463),
+    "knm": ("M", 1e3), "nm": ("M", 1.0), "kipft": ("M", 1355.8179), "kip.ft": ("M", 1355.8179), "kip*ft": ("M", 1355.8179),
+    "deg": ("R", math.pi / 180), "rad": ("R", 1.0),
+}
+_HEADER_FILE = Path(__file__).resolve().parent.parent / "assets" / "saf-2.0.0-headers.json"
+
+
+def _unit_key(u: str) -> str:
+    return u.strip().lower().replace(" ", "").replace("^", "").replace("\u00b2", "2").replace("\u00b3", "3").replace("\u2074", "4")
+
+
+def _split_header(h: str) -> Tuple[str, Optional[str]]:
+    h = " ".join(str(h).split())
+    if h.endswith("]") and "[" in h:
+        i = h.rindex("[")
+        return h[:i].strip(), h[i + 1:-1].strip()
+    return h, None
+
+
+def _metric_headers() -> Dict[str, Dict[str, str]]:
+    """sheet -> {lower-case base name: official SAF 2.0.0 header}."""
+    try:
+        with _HEADER_FILE.open(encoding="utf-8") as fh:
+            sheets = json.load(fh)["sheets"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {s: {_split_header(h)[0].lower(): h for h in hs} for s, hs in sheets.items()}
+
+
+_METRIC = _metric_headers()
+
+
+def to_float(v):
+    """Number from a cell; accepts '3,5' and '3.5' text. Returns None when it is not a number."""
+    if isinstance(v, bool) or v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return float(str(v).strip().replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _normalise(sheet: str, hdr: List[str]) -> List[Tuple[str, Optional[float]]]:
+    """For each column: the header the scripts use, and a factor to convert its values (None = keep)."""
+    ref = _METRIC.get(sheet, {})
+    out: List[Tuple[str, Optional[float]]] = []
+    for h in hdr:
+        base, unit = _split_header(h)
+        target = ref.get(base.lower())
+        if target is None:
+            out.append((" ".join(h.split()), None))
+            continue
+        _, tunit = _split_header(target)
+        factor = None
+        if unit and tunit and _unit_key(unit) != _unit_key(tunit):
+            a, b = _UNITS.get(_unit_key(unit)), _UNITS.get(_unit_key(tunit))
+            if a and b and a[0] == b[0]:
+                factor = a[1] / b[1]
+            else:  # unknown unit: keep the original header so nothing is silently misread
+                out.append((" ".join(h.split()), None))
+                continue
+        out.append((target, factor))
+    return out
+
+
 def read_sheets(path: Path) -> Dict[str, List[Dict[str, object]]]:
+    """All sheets as lists of dicts, normalised to SAF 2.0.0 metric headers.
+
+    Accepts SAF 1.0.5 to 2.2.0 files from any exporter: headers are matched without regard to case
+    and spacing, imperial or other units (ft, in, kip, psf, ...) are converted to the metric columns,
+    a curve member with only 'Begin node'/'End node' gets 'Nodes'/'Segments', and the SAF version
+    'V1.0.5' style of old files is read as '1.0.5'.
+    """
     wb = load_workbook(path, read_only=True, data_only=True)
     out: Dict[str, List[Dict[str, object]]] = {}
     for ws in wb.worksheets:
+        title = ws.title.strip()
         rows = list(ws.iter_rows(values_only=True))
-        if ws.title in ("Project", "Model"):
-            out[ws.title] = [{"key": r[0], "value": r[1] if len(r) > 1 else None} for r in rows if r and r[0]]
+        if title in ("Project", "Model"):
+            kv = []
+            for r in rows:
+                if r and r[0]:
+                    v = r[1] if len(r) > 1 else None
+                    if str(r[0]).strip().lower() == "saf version" and isinstance(v, str):
+                        v = v.strip().lstrip("Vv").strip()
+                    kv.append({"key": str(r[0]).strip(), "value": v})
+            out[title] = kv
             continue
         if not rows:
-            out[ws.title] = []
+            out[title] = []
             continue
-        hdr = [str(h).strip() if h is not None else "" for h in rows[0]]
-        out[ws.title] = [dict(zip(hdr, r)) for r in rows[1:] if r and any(c not in (None, "") for c in r)]
+        cols = _normalise(title, [str(h).strip() if h is not None else "" for h in rows[0]])
+        recs = []
+        for r in rows[1:]:
+            if not r or not any(c not in (None, "") for c in r):
+                continue
+            d: Dict[str, object] = {}
+            for (h, f), v in zip(cols, r):
+                if f is not None:
+                    x = to_float(v)
+                    v = x * f if x is not None else v
+                if h in d and v in (None, ""):
+                    continue
+                d[h] = v
+            recs.append(d)
+        if title == "StructuralCurveMember":
+            for d in recs:
+                if d.get("Nodes") in (None, "") and d.get("Begin node") and d.get("End node"):
+                    ns = [str(d["Begin node"])] + split(d.get("Internal nodes")) + [str(d["End node"])]
+                    d["Nodes"] = ";".join(ns)
+                    if d.get("Segments") in (None, ""):
+                        d["Segments"] = ";".join(["Line"] * (len(ns) - 1))
+        out[title] = recs
     wb.close()
     return out
 
@@ -113,7 +226,8 @@ def check(path: Path) -> Dict[str, object]:
     xyz: Dict[str, Tuple[float, float, float]] = {}
     for r in S.get("StructuralPointConnection", []):
         try:
-            xyz[r["Name"]] = (float(r["Coordinate X [m]"]), float(r["Coordinate Y [m]"]), float(r["Coordinate Z [m]"]))
+            xyz[r["Name"]] = (float(to_float(r["Coordinate X [m]"])), float(to_float(r["Coordinate Y [m]"])),
+                              float(to_float(r["Coordinate Z [m]"])))
         except (TypeError, ValueError, KeyError):
             err.append(f"node {r.get('Name')}: coordinates are not numbers")
     pos = defaultdict(list)
@@ -276,14 +390,23 @@ def check(path: Path) -> Dict[str, object]:
             if k.startswith("Load Case name") and v not in (None, "") and not has("StructuralLoadCase", v):
                 err.append(f"combination {r.get('Name')}: load case '{v}' not found")
 
-    model = {d["key"]: d["value"] for d in S.get("Model", [])}
+    model = {" ".join(str(d["key"]).split()).lower(): d["value"] for d in S.get("Model", [])}
+    ver = str(model.get("saf version") or "").strip().lstrip("Vv")
+    vt = tuple(int(x) for x in ver.split(".")[:3] if x.isdigit()) if ver else ()
+    if not vt:
+        warn.append("Model sheet has no 'SAF Version'; SCIA may refuse the file")
+    elif vt > (2, 1, 0):
+        warn.append(f"SAF {ver}: SCIA Engineer up to 26 imports SAF 1.0.5 to 2.1.0; export as 2.0.0 or 2.1.0 instead")
+    elif vt < (2, 0, 0):
+        warn.append(f"SAF {ver}: legacy format for SCIA 19.1 to 21.0; SCIA 21.1 and later also read it, "
+                    "but angled loads and eccentricities need SAF 2.0.0")
     bbox = None
     if xyz:
         cs = list(zip(*xyz.values()))
         bbox = [[round(min(c), 3) for c in cs], [round(max(c), 3) for c in cs]]
     return {
         "file": str(path),
-        "saf_version": model.get("SAF Version"),
+        "saf_version": (str(model.get("saf version")).strip().lstrip("Vv") if model.get("saf version") else None),
         "counts": {s: len(r) for s, r in S.items() if s not in ("Project", "Model") and r},
         "bounding_box_m": bbox,
         "storeys": [(r.get("Name"), r.get("Height level [m]")) for r in S.get("StructuralStorey", [])],

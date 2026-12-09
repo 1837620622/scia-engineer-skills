@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from saf_writer import SafError, SafModel  # noqa: E402
+from saf_writer import SafError, SafModel, safe_filename  # noqa: E402
 from saf_check import check, print_report  # noqa: E402
 
 EXAMPLE = HERE.parent / "assets" / "params.example.yaml"
@@ -180,7 +180,8 @@ class FrameBuilder:
         d = P.get("defaults") or {}
         self.d = d
         self.m = SafModel(str(P.get("name", "model")), str(P.get("description", "")),
-                          national_code=str(P.get("national_code", "EC-Standard-EN")))
+                          national_code=str(P.get("national_code", "EC-Standard-EN")),
+                          saf_version=str(P.get("saf_version", "2.0.0")))
         self.col_points: Dict[float, set] = {}  # level -> {(x, y)} where a column starts or ends
 
     # unit helpers: params are in mm, SAF wants m
@@ -544,12 +545,15 @@ class FrameBuilder:
             raise ParamError("loads.combinations must be en, linear or none")
 
 
-def build_file(params_path: Path, out: Optional[Path] = None, preview: bool = False, quiet: bool = False) -> Tuple[Path, dict]:
+def build_file(params_path: Path, out: Optional[Path] = None, preview: bool = False, quiet: bool = False,
+               saf_version: Optional[str] = None) -> Tuple[Path, dict]:
     P = load_params(params_path)
+    if saf_version:
+        P["saf_version"] = saf_version
     fb = FrameBuilder(P)
     model = fb.build()
     if out is None:
-        out = params_path.parent / "out" / f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', model.name)}_saf.xlsx"
+        out = params_path.parent / "out" / f"{safe_filename(model.name)}_saf.xlsx"
     model.save(out)
     rep = check(out)
     rep["notes"] = fb.notes
@@ -572,6 +576,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("-o", "--out", type=Path)
     ap.add_argument("--preview", action="store_true", help="also write a PNG preview (needs matplotlib)")
     ap.add_argument("--print-example", action="store_true", help="print the example params.yaml")
+    ap.add_argument("--saf-version", choices=["2.0.0", "1.0.5"],
+                    help="2.0.0 (default) for SCIA Engineer 21.1 and later; 1.0.5 for SCIA 19.1 / 20 / 21.0")
     a = ap.parse_args(argv)
     if a.print_example:
         sys.stdout.write(EXAMPLE.read_text(encoding="utf-8"))
@@ -580,7 +586,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ap.print_help()
         return 2
     try:
-        out, rep = build_file(a.params, a.out, a.preview)
+        out, rep = build_file(a.params, a.out, a.preview, saf_version=a.saf_version)
     except (ParamError, SafError, KeyError) as e:
         print(f"ERROR {type(e).__name__}: {e}")
         return 1

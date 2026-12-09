@@ -1,5 +1,8 @@
 name: ci
 
+# SCIA Engineer runs on Windows only, so every job runs on Windows.
+# Actions are pinned to commit SHAs (OpenSSF Scorecard / zizmor); Dependabot keeps them current.
+
 on:
   push:
   pull_request:
@@ -18,24 +21,18 @@ env:
 
 jobs:
   test:
-    name: test (${{ matrix.os }}, py${{ matrix.python }})
-    runs-on: ${{ matrix.os }}
+    name: test (windows, py${{ matrix.python }})
+    runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Python 3.9 is no longer built for Ubuntu 26.04 runners; the oldest supported
-        # version is still tested on Windows, where most SCIA users run the scripts.
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.10", "3.13"]
-        include:
-          - os: windows-latest
-            python: "3.9"
-          - os: macos-latest
-            python: "3.13"
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -51,45 +48,23 @@ jobs:
       - name: End-to-end tests
         run: python tests/test_skills.py
 
-  install-unix:
-    name: install.sh (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v5
-      - name: User level, all agents
-        run: |
-          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
-          bash install.sh
-          test -f "$HOME/.claude/skills/scia-engineer/SKILL.md"
-          test -f "$HOME/.agents/skills/scia-frame-model/SKILL.md"
-          bash install.sh --uninstall
-          test ! -e "$HOME/.claude/skills/scia-engineer"
-      - name: Project level, symlinks
-        run: |
-          mkdir -p "$RUNNER_TEMP/proj"
-          bash install.sh --project "$RUNNER_TEMP/proj" --link claude
-          test -L "$RUNNER_TEMP/proj/.claude/skills/scia-engineer"
-          test -f "$RUNNER_TEMP/proj/.claude/skills/scia-engineer/SKILL.md"
-
-  install-windows:
-    name: install.ps1 (${{ matrix.shell }})
+  install:
+    name: install (${{ matrix.shell }})
     runs-on: windows-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shell: [pwsh, powershell]   # PowerShell 7 and Windows PowerShell 5.1
+        shell: [pwsh, powershell, bash]   # PowerShell 7, Windows PowerShell 5.1, Git Bash
     defaults:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Project level install, uninstall, bad target
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: install.ps1 project level, uninstall, bad target
+        if: matrix.shell != 'bash'
         run: |
           $p = Join-Path $env:RUNNER_TEMP 'proj'
           New-Item -ItemType Directory -Force $p | Out-Null
@@ -102,3 +77,32 @@ jobs:
           try { .\install.ps1 -Project $p -Targets bogus } catch { $failed = $true }
           if (-not $failed) { throw 'bogus target accepted' }
           Write-Host 'install.ps1 ok'
+      - name: install.sh under Git Bash, user level
+        if: matrix.shell == 'bash'
+        run: |
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          bash install.sh
+          test -f "$HOME/.claude/skills/scia-engineer/SKILL.md"
+          test -f "$HOME/.agents/skills/scia-frame-model/SKILL.md"
+          bash install.sh --uninstall
+          test ! -e "$HOME/.claude/skills/scia-engineer"
+          if bash install.sh bogus; then echo 'bogus target accepted'; exit 1; fi
+          echo 'install.sh ok'
+
+  security:
+    name: security (bandit, pip-audit)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Install scanners
+        run: python -m pip install bandit pip-audit
+      - name: Bandit (source code)
+        run: python -m bandit -q -r skills tools
+      - name: pip-audit (dependencies)
+        run: python -m pip_audit -r requirements.txt

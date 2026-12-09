@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import csv
 import os
-import re
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -33,7 +32,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from frame_builder import ParamError, build_file  # noqa: E402
-from saf_writer import SafError  # noqa: E402
+from saf_writer import SafError, safe_filename  # noqa: E402
 
 
 def write_variants(base: Path, variants: Path, out_dir: Path) -> List[Path]:
@@ -41,10 +40,14 @@ def write_variants(base: Path, variants: Path, out_dir: Path) -> List[Path]:
     if not isinstance(items, list):
         raise ParamError("variants file must be a YAML list of mappings with a name")
     written = []
+    used = set()
     for i, v in enumerate(items, start=1):
         if not isinstance(v, dict) or not v.get("name"):
             raise ParamError(f"variant {i} needs a name")
-        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(v["name"]))
+        slug = safe_filename(v["name"], f"variant_{i}")
+        if slug.lower() in used:  # Windows folders are case-insensitive
+            raise ParamError(f"variant {i}: name '{v['name']}' gives the same folder as an earlier variant; rename it")
+        used.add(slug.lower())
         d = out_dir / slug
         d.mkdir(parents=True, exist_ok=True)
         try:
@@ -59,7 +62,7 @@ def write_variants(base: Path, variants: Path, out_dir: Path) -> List[Path]:
     return written
 
 
-def run(jobs: Path, pattern: str, preview: bool) -> int:
+def run(jobs: Path, pattern: str, preview: bool, saf_version: Optional[str] = None) -> int:
     files = sorted(jobs.glob(pattern))
     if not files:
         print(f"no files match {jobs}/{pattern}")
@@ -69,7 +72,7 @@ def run(jobs: Path, pattern: str, preview: bool) -> int:
         job = f.parent.name
         print(f"\n### {job} ({f})")
         try:
-            out, rep = build_file(f, preview=preview, quiet=True)
+            out, rep = build_file(f, preview=preview, quiet=True, saf_version=saf_version)
             c = rep["counts"]
             status = "ok" if not rep["errors"] else "saf errors"
             bad += bool(rep["errors"])
@@ -103,6 +106,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--variants", nargs=2, metavar=("BASE.yaml", "VARIANTS.yaml"), type=Path,
                     help="first write one job per variant")
     ap.add_argument("-o", "--out", type=Path, help="jobs folder for --variants (default ./jobs)")
+    ap.add_argument("--saf-version", choices=["2.0.0", "1.0.5"],
+                    help="2.0.0 (default) for SCIA Engineer 21.1 and later; 1.0.5 for SCIA 19.1 / 20 / 21.0")
     a = ap.parse_args(argv)
     jobs = a.jobs or a.out or Path("jobs")
     try:
@@ -113,7 +118,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (ParamError, yaml.YAMLError) as e:
         print(f"ERROR {e}")
         return 1
-    return run(jobs, a.pattern, a.preview)
+    return run(jobs, a.pattern, a.preview, a.saf_version)
 
 
 if __name__ == "__main__":

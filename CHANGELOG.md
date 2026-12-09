@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 - 2026-12-09
+- SCIA versions: `--saf-version 1.0.5` (and `saf_version:` in params.yaml) writes the legacy format for
+  SCIA Engineer 19.1, 20.0 and 21.0; SAF 2.0.0 stays the default for 21.1 and later; 2.2.0 is refused because
+  SCIA does not import it. `saf_check.py` warns about legacy and too-new files
+- reading files from other exporters: headers matched regardless of case and spacing, imperial units converted
+  to metric, members with only Begin node / End node, `V1.0.5` style versions, comma decimals
+- security: Actions pinned to SHAs without persisted credentials (zizmor clean), Dependabot, bandit and
+  pip-audit in CI, SECURITY.md; defusedxml against malicious xlsx; text starting with `=` is never written as
+  a formula; batch folder names are safe on Windows (no `..`, CON, NUL), keep Chinese names and refuse
+  duplicates instead of overwriting
+- Windows only CI (SCIA is Windows only): Python 3.9 to 3.14, install scripts under PowerShell 7,
+  Windows PowerShell 5.1 and Git Bash. macOS and Ubuntu jobs removed
+- requirements: openpyxl 3.1.2+, PyYAML 6.0.1+ (older ones have no wheels for Python 3.12), defusedxml
+
 ## 1.1.0 - 2026-12-09
 - new: `saf_report.py` (take-off, mass, total vertical load per load case for the reaction check),
   `saf_to_dxf.py` (3D DXF R12, no dependencies), `saf_diff.py` (object-by-object comparison)

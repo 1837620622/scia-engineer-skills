@@ -7,11 +7,12 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.1.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.12%20recommended%20%7C%203.9%2B-blue)
+![Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
 </div>
 
@@ -55,6 +56,19 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 
 生成的 `*_saf.xlsx` 拷到装了 SCIA Engineer 的 Windows 电脑，`File > Open from > SAF model` 打开，然后 Check structure data，Connect members/nodes，划网格，计算。
 
+## 兼容哪些 SCIA 版本
+
+| SCIA Engineer 版本 | 用哪个 SAF | 怎么生成 |
+| --- | --- | --- |
+| 21.1、22、23、24、25、26 及以后 | 2.0.0（默认） | 直接用，什么都不用加 |
+| 19.1、20.0、21.0 | 1.0.5（旧格式） | 加 `--saf-version 1.0.5`，或 params.yaml 里写 `saf_version: 1.0.5` |
+
+- 为什么默认 2.0.0：SCIA 从 21.1 起完整支持 SAF 2.0.0，官方列出的 SCIA 导入范围是 1.0.5 到 2.1.0，2.0.0 在中间，新旧 SCIA 和 Dlubal、SOFiSTiK、AxisVM、FEM-Design 都能读
+- 不写 2.2.0：SCIA 目前不导入 2.2.0，`saf_check.py` 遇到 2.2.0 文件会提醒
+- 1.0.5 模式按 saf.guide 发布说明去掉 1.0.5 之后新增的列（偏心、面积、斜向荷载向量、National code 等），属于尽力兼容，没在 19.x/20.x 真机上试过，用前先导个小模型
+- 读取方向更宽：`saf_check`、`saf_report`、`saf_diff`、`saf_to_dxf` 能读 1.0.5 到 2.2.0 的文件，不管是 SCIA、Revit、AutoConverter 还是其他软件导出的，英制单位（ft、in、kip、psf）自动换算成公制，表头大小写空格不一致也能认，只有 Begin node/End node 的梁也能读
+- 学生版和商业版读写 SAF 一样，区别只在授权和水印
+
 ## 安装到你的 Agent
 
 | Agent | 用户级目录 | 项目级目录 |
@@ -68,17 +82,18 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 
 **一键安装**，默认装到 `~/.claude/skills` 和 `~/.agents/skills`，覆盖上面所有 Agent：
 
+```powershell
+.\install.ps1                                  # Windows (PowerShell 5.1 / 7)
+.\install.ps1 -Targets claude,agents,gemini
+.\install.ps1 -Project C:\work\my-proj
+powershell -ExecutionPolicy Bypass -File .\install.ps1   # 提示“禁止运行脚本”时用这一行，只对这次生效，不改系统设置
+```
+
 ```bash
-./install.sh                       # macOS / Linux / WSL / Git Bash
+./install.sh                       # Git Bash / WSL（Mac、Linux 未测）
 ./install.sh claude gemini cursor  # 只装指定的
 ./install.sh --project ~/my-proj   # 装到某个项目里
 ./install.sh --link                # 用软链接，git pull 自动更新
-```
-
-```powershell
-.\install.ps1                                  # Windows PowerShell
-.\install.ps1 -Targets claude,agents,gemini
-.\install.ps1 -Project C:\work\my-proj
 ```
 
 **Claude Code 插件市场**：
@@ -167,14 +182,15 @@ scia-engineer-skills/
 ## 质量保证
 
 - `tools/validate_skills.py` 按 Agent Skills 规范逐条校验（name 格式和文件夹一致，description 不超 1024 字符，引用文件存在，脚本能编译），官方 `skills-ref validate` 也通过
-- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名。SAF 在线文档已到 2.x 后续版本，个别字段可能新增，SCIA 读得懂 2.0.0 文件，旧版 SCIA（24 之前）请先在本机试导一个小模型
-- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 在 Windows（Python 3.9 / 3.10 / 3.13，PowerShell 7 和 Windows PowerShell 5.1 安装脚本）、Linux、macOS 上跑
+- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名，各 SCIA 版本怎么选见上面的兼容表
+- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都测，推荐 3.12，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
 - `saf_check.py` 用官方 HOUSE 示例文件测过，0 错误
+- 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月更新，CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
 - 注意，脚本生成的 SAF 目前只做了格式校验和对照官方示例，还没在每个 SCIA 版本里实际导入过，交付前务必在 SCIA 里打开检查一遍（Check structure data），发现问题欢迎提 Issue
 
 ## 常见问题
 
-**Mac 能用吗？** 生成、校验、预览 SAF 在 Mac、Linux 都能跑。SCIA Engineer 本身只有 Windows 版，打开模型要 Windows 电脑或虚拟机。
+**Mac 能用吗？** SCIA Engineer 只有 Windows 版，这个仓库也只针对 Windows 测试。脚本是纯 Python，在 Mac、Linux 上一般也能生成和检查 SAF，但不保证，打开模型还是要 Windows。
 
 **学生版能用吗？** 能打开 SAF。学生版授权免费、一年一续、仅限非商业用途，结果带 Student version 标记，学生版保存的项目在商业版里打不开。
 

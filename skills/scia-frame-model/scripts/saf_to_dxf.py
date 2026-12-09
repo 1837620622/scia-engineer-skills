@@ -17,9 +17,16 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from saf_check import read_sheets, split  # noqa: E402
+from saf_check import read_sheets, split, to_float  # noqa: E402
 
 Point = Tuple[float, float, float]
+
+
+def _num(v) -> float:
+    x = to_float(v)
+    if x is None:
+        raise ValueError(f"not a number: {v!r}")
+    return x
 
 
 def _layer(s: str) -> str:
@@ -56,7 +63,7 @@ class Dxf:
 
 def export(saf: Path, out: Path, mm: bool = False, labels: bool = True) -> Path:
     S = read_sheets(saf)
-    nodes = {str(r["Name"]): (float(r["Coordinate X [m]"]), float(r["Coordinate Y [m]"]), float(r["Coordinate Z [m]"]))
+    nodes = {str(r["Name"]): (_num(r["Coordinate X [m]"]), _num(r["Coordinate Y [m]"]), _num(r["Coordinate Z [m]"]))
              for r in S.get("StructuralPointConnection", [])}
     d = Dxf(1000.0 if mm else 1.0)
     for r in S.get("StructuralCurveMember", []):

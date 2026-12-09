@@ -7,11 +7,12 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.1.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.12%20recommended%20%7C%203.9%2B-blue)
+![Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
 </div>
 
@@ -60,6 +61,24 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 Copy the `*_saf.xlsx` to a Windows PC with SCIA Engineer, `File > Open from > SAF model`, then
 Check structure data, Connect members/nodes, mesh and calculate.
 
+## SCIA versions
+
+| SCIA Engineer | SAF to write | How |
+| --- | --- | --- |
+| 21.1, 22, 23, 24, 25, 26 and later | 2.0.0 (default) | nothing to add |
+| 19.1, 20.0, 21.0 | 1.0.5 (legacy) | add `--saf-version 1.0.5`, or `saf_version: 1.0.5` in params.yaml |
+
+- why 2.0.0: SCIA supports all of SAF 2.0.0 since 21.1 and lists 1.0.5 to 2.1.0 as its import range, so 2.0.0
+  sits in the middle and also opens in Dlubal, SOFiSTiK, AxisVM and FEM-Design
+- no 2.2.0: SCIA does not import 2.2.0 yet; `saf_check.py` warns about such files
+- the 1.0.5 mode drops the columns added after 1.0.5 according to the saf.guide release notes (eccentricities,
+  areas, load vectors, National code); best effort, not tried on a real 19.x/20.x install, so import a small
+  model first
+- reading is wider: `saf_check`, `saf_report`, `saf_diff` and `saf_to_dxf` read SAF 1.0.5 to 2.2.0 from SCIA,
+  Revit, AutoConverter or any other exporter, convert imperial units (ft, in, kip, psf) to metric, match headers
+  regardless of case and spacing, and read members that only have Begin node / End node
+- student and commercial licences read and write SAF the same way; only the licence terms and watermark differ
+
 ## Install for your agent
 
 | Agent | User folder | Project folder |
@@ -73,17 +92,18 @@ Check structure data, Connect members/nodes, mesh and calculate.
 
 **One command** (default: `~/.claude/skills` and `~/.agents/skills`, which covers every agent above):
 
+```powershell
+.\install.ps1                                  # Windows (PowerShell 5.1 / 7)
+.\install.ps1 -Targets claude,agents,gemini
+.\install.ps1 -Project C:\work\my-proj
+powershell -ExecutionPolicy Bypass -File .\install.ps1   # if Windows says running scripts is disabled; applies to this run only
+```
+
 ```bash
-./install.sh                       # macOS / Linux / WSL / Git Bash
+./install.sh                       # Git Bash / WSL (macOS, Linux untested)
 ./install.sh claude gemini cursor  # only these
 ./install.sh --project ~/my-proj   # into one project
 ./install.sh --link                # symlinks, updated by git pull
-```
-
-```powershell
-.\install.ps1                                  # Windows PowerShell
-.\install.ps1 -Targets claude,agents,gemini
-.\install.ps1 -Project C:\work\my-proj
 ```
 
 **Claude Code plugin marketplace**:
@@ -175,20 +195,24 @@ scripts identical and CI checks it.
 
 - `tools/validate_skills.py` checks the Agent Skills rules (name format equals folder, description up to
   1024 chars, referenced files exist, scripts compile); the official `skills-ref validate` passes too
-- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory. The online SAF
-  docs describe later 2.x versions that may add fields; SCIA reads 2.0.0 files. On SCIA older than 24, import a
-  small model first
+- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory; see the table above
+  for which SAF to write for your SCIA version
 - `tests/test_skills.py` covers writing, reading back, bad input, the examples and batch variants; CI runs on
-  Windows (Python 3.9, 3.10, 3.13; install script under PowerShell 7 and Windows PowerShell 5.1), Linux and macOS
+  Windows only, like SCIA: every Python from 3.9 to 3.14 (3.12 recommended), install scripts under PowerShell 7,
+  Windows PowerShell 5.1 and Git Bash
 - `saf_check.py` reads the official HOUSE example with 0 errors
+- security: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials (zizmor: no findings),
+  Dependabot monthly, bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names
+  starting with `=` are written as text, never as formulas; batch folder names drop `..` and Windows reserved
+  names such as CON or NUL and keep Chinese names. See [SECURITY.md](SECURITY.md) to report a vulnerability
 - the generated SAF files are checked against the format and the official example but have not been imported in
   every SCIA version; open each model in SCIA and run Check structure data before delivering, and please open an
   issue if an import fails
 
 ## FAQ
 
-**macOS?** Generating, checking and previewing SAF runs on macOS and Linux. SCIA Engineer is Windows only, so
-opening the model needs a Windows PC or VM.
+**macOS?** SCIA Engineer is Windows only and this repository is tested on Windows only. The scripts are plain
+Python and usually run on macOS or Linux too, without guarantee; opening the model still needs Windows.
 
 **Student licence?** It opens SAF files. The student licence is free, renewed yearly, non-commercial only; output
 carries a Student version mark and student projects do not open in a commercial licence.

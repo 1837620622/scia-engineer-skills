@@ -27,15 +27,22 @@ except ImportError:  # pragma: no cover
     sys.exit("matplotlib is required: pip install matplotlib")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from saf_check import read_sheets, split  # noqa: E402
+from saf_check import read_sheets, split, to_float  # noqa: E402
 
 COLORS = {"Column": "#c0392b", "Beam": "#2c3e50"}
+
+
+def _num(v) -> float:
+    x = to_float(v)
+    if x is None:
+        raise ValueError(f"not a number: {v!r}")
+    return x
 
 
 def load(path: Path):
     S = read_sheets(path)
     xyz: Dict[str, Tuple[float, float, float]] = {
-        r["Name"]: (float(r["Coordinate X [m]"]), float(r["Coordinate Y [m]"]), float(r["Coordinate Z [m]"]))
+        r["Name"]: (_num(r["Coordinate X [m]"]), _num(r["Coordinate Y [m]"]), _num(r["Coordinate Z [m]"]))
         for r in S.get("StructuralPointConnection", [])
     }
     members = []

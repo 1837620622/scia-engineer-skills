@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 import uuid
 from datetime import datetime
@@ -47,6 +48,25 @@ except ImportError:  # pragma: no cover
     sys.exit("openpyxl is required: pip install openpyxl")
 
 SAF_VERSION = "2.0.0"
+# Which file to write for which SCIA Engineer:
+#   "2.0.0" (default)  SCIA Engineer 21.1 and every later release (22, 23, 24, 25, 26, 2027).
+#                      SCIA reads SAF 1.0.5 to 2.1.0, so 2.0.0 sits in the middle of what every
+#                      current SCIA (and Dlubal, SOFiSTiK, AxisVM, FEM-Design ...) imports.
+#   "1.0.5" (legacy)   SCIA Engineer 19.1, 20.0 and 21.0, which predate SAF 2.0. Columns added after
+#                      1.0.5 are left out (release notes on saf.guide). Best effort: not checked
+#                      against a real 19.x/20.x install.
+SUPPORTED_SAF_VERSIONS = ("2.0.0", "1.0.5")
+_LEGACY_DROP = {  # columns that SAF 1.0.5 does not have
+    "*": {"Vector (X;Y;Z) [kN]", "Vector 1(X;Y;Z) [kN/m]", "Vector 2(X;Y;Z) [kN/m]"},
+    "StructuralCurveMember": {"Structural Y Eccentricity of Beg Node [mm]", "Structural Y Eccentricity of End Node [mm]",
+                              "Structural Z Eccentricity of Beg Node [mm]", "Structural Z Eccentricity of End Node [mm]",
+                              "Analysis Y Eccentricity of Beg Node [mm]", "Analysis Y Eccentricity of End Node [mm]",
+                              "Analysis Z Eccentricity of Beg Node [mm]", "Analysis Z Eccentricity of End Node [mm]"},
+    "StructuralSurfaceMember": {"Area [m2]", "Structural Z Eccentricity [mm]", "Analysis Z Eccentricity [mm]"},
+    "StructuralSurfaceMemberOpening": {"Area [m2]", "Parent ID"},
+    "StructuralCurveConnection": {"Parent ID"}, "RelConnectsStructuralMember": {"Parent ID"},
+    "StructuralCurveAction": {"Parent ID"}, "StructuralSurfaceAction": {"Parent ID"},
+}
 _HERE = Path(__file__).resolve().parent
 _HEADER_FILE = _HERE.parent / "assets" / "saf-2.0.0-headers.json"
 _NS = uuid.UUID("6f1c2a52-6a8e-4a77-9a55-5af0c0de0001")  # namespace for stable ids
@@ -75,6 +95,24 @@ COMBO_CATEGORIES = {
     "SLS": "SLS (Serviceability Limit State)",
     "ALS": "ALS (Accidental Limit State)",
 }
+
+
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def safe_filename(name: object, fallback: str = "model") -> str:
+    """A file or folder name that is valid on Windows, macOS and Linux and cannot leave its folder.
+
+    Keeps letters of any script (Chinese names stay readable), digits, '_', '-', '.'; replaces the rest
+    with '_'; strips leading/trailing dots and spaces ('..' and 'a.' are unsafe on Windows); avoids
+    reserved device names such as CON or NUL; caps the length at 100 characters.
+    """
+    s = re.sub(r"[^\w.-]+", "_", str(name), flags=re.UNICODE).strip(" ._")[:100].rstrip(" .")
+    if not s:
+        s = fallback
+    if s.split(".")[0].upper() in _WIN_RESERVED:
+        s = "_" + s
+    return s
 
 
 class SafError(ValueError):
@@ -124,7 +162,10 @@ class SafModel:
 
     def __init__(self, name: str, description: str = "", national_code: str = "EC-Standard-EN",
                  tolerance: float = 0.001, source_application: str = "scia-engineer-skills",
-                 node_prefix: str = "N"):
+                 node_prefix: str = "N", saf_version: str = SAF_VERSION):
+        if str(saf_version) not in SUPPORTED_SAF_VERSIONS:
+            raise SafError(f"saf_version must be one of {', '.join(SUPPORTED_SAF_VERSIONS)} (got {saf_version!r})")
+        self.saf_version = str(saf_version)
         self.name = name
         self.description = description
         self.national_code = national_code
@@ -430,21 +471,24 @@ class SafModel:
         wb = Workbook()
         wb.remove(wb.active)
         now = datetime.now().replace(microsecond=0)
+        legacy = self.saf_version != "2.0.0"
         kv = {
             "Project": [("Name", self.name), ("Description", self.description), ("Created", now),
                         ("Last update", now), ("Id", self._id("Project", self.name))],
             "Model": [("Name", self.name), ("Description", self.description), ("Created", now),
                       ("Last update", now), ("Source type", "Software"),
-                      ("Source application", self.source_application), ("SAF Version", SAF_VERSION),
+                      ("Source application", self.source_application), ("SAF Version", "V" + self.saf_version if legacy else self.saf_version),
                       ("Global coordinate system", "Z vertical"), ("LCS of cross-section", "ZYX"),
                       ("System of units", "Metric"), ("National code", self.national_code),
                       ("Id", self._id("Model", self.name))],
         }
+        if legacy:  # 1.0.5 has no National code, and no Id on Project/Model (added in 1.0.8)
+            kv = {k: [(a, b) for a, b in v if a not in ("National code", "Id")] for k, v in kv.items()}
         for sheet in SHEET_ORDER:
             if sheet in kv:
                 ws = wb.create_sheet(sheet)
                 for k, v in kv[sheet]:
-                    ws.append([k, v])
+                    _append(ws, [k, v])
                 continue
             rows = self.rows[sheet]
             if not rows:
@@ -454,12 +498,23 @@ class SafModel:
                 base = [h for h in headers if not h.startswith(("Load Factor", "Multiplier", "Load Case name")) and h != "Id"]
                 headers = base + [f"{p} {i}" for i in range(1, self._combo_width + 1)
                                   for p in ("Load Factor", "Multiplier", "Load Case name")] + ["Id"]
+            if legacy:
+                drop = _LEGACY_DROP["*"] | _LEGACY_DROP.get(sheet, set())
+                headers = [h for h in headers if h not in drop]
             ws = wb.create_sheet(sheet)
             ws.append(headers)
             for r in rows:
-                ws.append([r.get(h) for h in headers])
+                _append(ws, [r.get(h) for h in headers])
         wb.save(path)
         return path
+
+
+def _append(ws, values: List[object]) -> None:
+    """Append a row; text that starts with '=' stays text (no formula injection from names or YAML)."""
+    ws.append(values)
+    for cell in ws[ws.max_row]:
+        if isinstance(cell.value, str) and cell.value.startswith("="):
+            cell.data_type = "s"
 
 
 def _r(v: float) -> float:

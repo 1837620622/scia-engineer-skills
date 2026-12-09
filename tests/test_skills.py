@@ -15,7 +15,10 @@ from saf_check import check  # noqa: E402
 
 
 def run(*args):
-    r = subprocess.run([sys.executable, *map(str, args)], capture_output=True, text=True)
+    import os
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    r = subprocess.run([sys.executable, *map(str, args)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", env=env)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -143,6 +146,86 @@ def test_versions_agree():
         m = re.search(r"badge/version-([0-9.]+)-", (ROOT / readme).read_text(encoding="utf-8"))
         versions[readme] = m.group(1) if m else None
     assert len(set(versions.values())) == 1, versions
+
+
+def _demo_model(version="2.0.0", name="t"):
+    m = SafModel(name, saf_version=version)
+    m.add_material("C30/37")
+    m.add_rect_section("R", "C30/37", 500, 300)
+    m.add_member((0, 0, 0), (6, 0, 0), "R")
+    return m
+
+
+def test_saf_versions_and_injection_guard():
+    from openpyxl import load_workbook
+    with tempfile.TemporaryDirectory() as t:
+        m = _demo_model("1.0.5", "=HYPERLINK(\"http://x\")")
+        out = m.save(Path(t) / "legacy.xlsx")
+        wb = load_workbook(out)
+        model = {r[0].value: r[1].value for r in wb["Model"].iter_rows()}
+        assert model["SAF Version"] == "V1.0.5" and "National code" not in model, model
+        assert wb["Project"]["B1"].data_type == "s"  # a name starting with '=' is text, not a formula
+        hdr = [c.value for c in wb["StructuralCurveMember"][1]]
+        assert "Parent ID" in hdr and not any("Eccentricity" in h for h in hdr), hdr
+        rep = check(out)
+        assert rep["saf_version"] == "1.0.5" and not rep["errors"], rep
+        assert any("legacy format" in w for w in rep["warnings"]), rep["warnings"]
+        rep = check(_demo_model().save(Path(t) / "v2.xlsx"))
+        assert rep["saf_version"] == "2.0.0" and not any("SAF" in w for w in rep["warnings"]), rep["warnings"]
+    try:
+        SafModel("x", saf_version="2.2.0")
+    except SafError:
+        pass
+    else:
+        raise AssertionError("SAF 2.2.0 must be refused: SCIA does not import it")
+
+
+def test_reads_other_exporters():
+    """Imperial units, odd header spacing/case, Begin/End node only, 'V' version prefix, comma decimals."""
+    from openpyxl import Workbook
+    from saf_check import read_sheets
+    with tempfile.TemporaryDirectory() as t:
+        wb = Workbook()
+        wb.remove(wb.active)
+        ws = wb.create_sheet("Model")
+        ws.append(["SAF version", "V1.0.5"])
+        ws = wb.create_sheet("StructuralMaterial")
+        ws.append(["Name", "Type", "Quality"])
+        ws.append(["S1", "Steel", "S235"])
+        ws = wb.create_sheet("StructuralCrossSection")
+        ws.append(["Name", "Material", "Cross-section Type"])
+        ws.append(["CS1", "S1", "Manufactured"])
+        ws = wb.create_sheet("StructuralPointConnection")
+        ws.append(["Name", "coordinate  x [ft]", "Coordinate Y [ft]", "Coordinate Z [ft]"])
+        ws.append(["N1", 0, 0, 0])
+        ws.append(["N2", 10, "0", "3,5"])
+        ws = wb.create_sheet("StructuralCurveMember")
+        ws.append(["Name", "Type", "Cross section", "Begin node", "End node"])
+        ws.append(["B1", "Beam", "CS1", "N1", "N2"])
+        p = Path(t) / "imperial.xlsx"
+        wb.save(p)
+        S = read_sheets(p)
+        n2 = S["StructuralPointConnection"][1]
+        assert abs(n2["Coordinate X [m]"] - 3.048) < 1e-9 and abs(n2["Coordinate Z [m]"] - 1.0668) < 1e-9, n2
+        assert S["StructuralCurveMember"][0]["Nodes"] == "N1;N2"
+        rep = check(p)
+        assert rep["saf_version"] == "1.0.5" and not rep["errors"], rep["errors"]
+        assert abs(sum(rep["member_length_m_by_section"].values()) - 3.2299) < 1e-3, rep
+
+
+def test_safe_filenames():
+    from saf_writer import safe_filename
+    assert safe_filename("..") == "model" and safe_filename("CON") == "_CON"
+    assert safe_filename("方案 一/A") == "方案_一_A" and safe_filename("a.") == "a"
+    with tempfile.TemporaryDirectory() as t:
+        base = ROOT / "examples" / "variants" / "base.yaml"
+        v = Path(t) / "v.yaml"
+        v.write_text("- {name: 方案一}\n- {name: 方案二}\n- {name: '../escape'}\n", encoding="utf-8")
+        code, log = run(FRM / "batch.py", "--variants", base, v, "-o", Path(t) / "jobs")
+        assert code == 0, log
+        names = sorted(d.name for d in (Path(t) / "jobs").iterdir() if d.is_dir())
+        assert names == ["escape", "方案一", "方案二"], names
+        assert not (Path(t) / "escape").exists()
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ Unknown keys are ignored, so comment freely. Errors name the key to fix.
 | `extends` | no | path of a base YAML to merge over (dicts merge, lists replace) |
 | `name`, `description` | name yes | model name (also the output file name) |
 | `national_code` | no | SAF Model sheet value, default `EC-Standard-EN` |
+| `saf_version` | no | `2.0.0` (default, SCIA Engineer 21.1 and later) or `1.0.5` (SCIA 19.1, 20, 21.0); the CLI flag `--saf-version` overrides it |
 | `grids` | yes | grid lines, below |
 | `storeys` | yes, >= 2 | list of `{name, level}`; the lowest is the base |
 | `materials` | no | list of `{name, type, quality?, unit_mass?, E?, G?, poisson?, thermal?}`; default C30/37 concrete. Leave numbers out to use SCIA library values. `type`: Concrete, Steel, Timber, Aluminium, Masonry, Other |

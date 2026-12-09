@@ -11,7 +11,8 @@ working in this repository or using its skills.
 If your agent does not load Agent Skills automatically, open the matching SKILL.md and follow it.
 
 ## Working rules
-- Python 3.9+, dependencies in requirements.txt (openpyxl, PyYAML, matplotlib).
+- Windows first (SCIA is Windows only). Python 3.9+, 3.12 recommended; dependencies in requirements.txt (openpyxl, PyYAML, defusedxml, matplotlib).
+- SAF 2.0.0 by default (SCIA 21.1 and later); `--saf-version 1.0.5` for SCIA 19.1 / 20 / 21.0. Never write 2.2.0.
 - SAF units: coordinates m, section sizes and thickness mm, loads kN. YAML params of the frame
   builder are all mm.
 - Never invent SAF column names: they come from `assets/saf-2.0.0-headers.json`.

@@ -2,10 +2,10 @@
 name: scia-engineer
 description: All-round SCIA Engineer assistant for structural models. Builds analysis models as SAF (Structural Analysis Format) xlsx files with Python, validates and previews SAF files without SCIA, picks the right import route (SAF, IFC, SCIA AutoConverter, Revit link, DWG, XML), sets up load cases and Eurocode combinations, explains the steps inside SCIA (check structure, mesh, calculate, results, concrete and steel checks, report), drives SCIA through the OpenAPI/ADM from Python, and covers licences, versions and system requirements. Use when the user mentions SCIA, SCIA Engineer, Nemetschek SCIA, SAF, saf.guide, .esa files, structural analysis model, FEM model of a building, beam/column/slab model, load combinations EN 1990, or asks in Chinese about SCIA建模, 结构建模, 有限元建模, SAF文件, 导入SCIA, 荷载组合, 内力计算, 配筋验算.
 license: MIT
-compatibility: Python 3.9+ with openpyxl (matplotlib optional for previews). SCIA Engineer itself runs on Windows only; SAF files can be generated and checked on any OS. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
+compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.1.0"
+  version: "1.2.0"
   saf-version: "2.0.0"
 ---
 
@@ -63,6 +63,9 @@ File > Open from > SAF model (SCIA help, no extra licence module needed for SAF,
 Then in SCIA: Check structure data, Connect members/nodes, Mesh, Linear calculation, Results.
 Details, the order of steps and what to screenshot for a report: references/scia-workflow.md.
 Errors on import: references/troubleshooting.md.
+Ask which SCIA version opens the file. 21.1 and later: the default SAF 2.0.0. 19.1, 20.0, 21.0:
+`SafModel(..., saf_version="1.0.5")` or `--saf-version 1.0.5` (best effort, import a small model first).
+Never write SAF 2.2.0, SCIA does not import it.
 
 ## 4. Check before delivering
 
