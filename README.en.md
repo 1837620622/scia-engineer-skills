@@ -198,11 +198,13 @@ scripts identical and CI checks it.
 - every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory; see the table above
   for which SAF to write for your SCIA version
 - `tests/test_skills.py` covers writing, reading back, bad input, the examples and batch variants; CI runs on
-  Windows only, like SCIA: every Python from 3.9 to 3.14 (3.12 recommended), install scripts under PowerShell 7,
+  Windows only, like SCIA: every Python from 3.9 to 3.14; 3.12 is the main tested and recommended version, the others pass CI
+  but are not guaranteed; install scripts under PowerShell 7,
   Windows PowerShell 5.1 and Git Bash
 - `saf_check.py` reads the official HOUSE example with 0 errors
 - security: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials (zizmor: no findings),
-  Dependabot monthly, bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names
+  Dependabot checks Actions and dependencies monthly (requirements are minimum versions so Python 3.9 still
+  installs; a floor is raised only for a security advisory), bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names
   starting with `=` are written as text, never as formulas; batch folder names drop `..` and Windows reserved
   names such as CON or NUL and keep Chinese names. See [SECURITY.md](SECURITY.md) to report a vulnerability
 - the generated SAF files are checked against the format and the official example but have not been imported in

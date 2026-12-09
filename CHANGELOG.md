@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- CI: actions/checkout 7.0.1 and actions/setup-python 7.1.0, still pinned to commit SHAs
+- Dependabot keeps requirement floors (`increase-if-necessary`) so Python 3.9 keeps installing
+- README (both languages): 3.12 is the main tested version, other Pythons pass CI without guarantee
+
 ## 1.2.0 - 2026-12-09
 - SCIA versions: `--saf-version 1.0.5` (and `saf_version:` in params.yaml) writes the legacy format for
   SCIA Engineer 19.1, 20.0 and 21.0; SAF 2.0.0 stays the default for 21.1 and later; 2.2.0 is refused because

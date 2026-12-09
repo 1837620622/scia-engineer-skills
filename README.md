@@ -183,9 +183,9 @@ scia-engineer-skills/
 
 - `tools/validate_skills.py` 按 Agent Skills 规范逐条校验（name 格式和文件夹一致，description 不超 1024 字符，引用文件存在，脚本能编译），官方 `skills-ref validate` 也通过
 - SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名，各 SCIA 版本怎么选见上面的兼容表
-- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都测，推荐 3.12，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
+- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都跑，主测和推荐的是 3.12，其他版本 CI 能过但不做保证，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
 - `saf_check.py` 用官方 HOUSE 示例文件测过，0 错误
-- 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月更新，CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
+- 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月检查 Actions 和依赖更新（requirements 只写最低版本，保证 3.9 也能装，只有安全漏洞才抬最低版本），CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
 - 注意，脚本生成的 SAF 目前只做了格式校验和对照官方示例，还没在每个 SCIA 版本里实际导入过，交付前务必在 SCIA 里打开检查一遍（Check structure data），发现问题欢迎提 Issue
 
 ## 常见问题
