@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 - 2026-12-11
+- New `saf_results.py` (scia-engineer, synced to scia-frame-model): result pictures (stress and displacement
+  contours, 云图) for coursework and analysis jobs. `plan` reads a SAF model and writes `results_plan.md` (every
+  picture with its SCIA tree path, ULS/SLS combination, value and display settings: 3D displacement, 3D stress,
+  slab uz isobands, beam My, column N, reactions) and `results.yaml`, a form with the expected sum of reactions
+  per load case already filled in; `check` compares the values copied from SCIA with the hand totals (2 %,
+  self weight 6 %), the deflection limit (longest beam span between columns / 250, `--ratio`) and the picture
+  files, and exits 1 while anything is missing or fails. `--uls` / `--sls` pick other combinations,
+  `--scia-version` (19 to 26, 2027) adapts the menu note to the classic or the new interface
+- New reference `results-contours.md`: which picture for which brief, settings that make contours readable
+  (isobands, legend, deformed shape), sigma_x vs sigma_E for concrete, saving pictures (Save image to file,
+  Picture gallery, Results picture generator), hand checks, SCIA 19.1 to 2027 notes
+- SKILL.md of both skills, `coursework-workflow.md` (results step and delivery checklist) and the READMEs
+  point to the new step; tests cover plan and check
+
 ## 1.3.0 - 2026-12-09
 - Review fixes: `cad_extract.py` quotes the DXFOUT file name in the AutoCAD Core Console script, so an ASCII
   temp path with spaces (`C:\Users\John Smith\...`) no longer cuts the file name; `frame_builder.py`
