@@ -27,10 +27,18 @@ Open from SAF, Check structure data, Connect members/nodes, review supports, mes
 calculation, results, optional concrete design, engineering report. See the scia-engineer skill,
 references/scia-workflow.md.
 
-## 5. Delivery checklist
+## 5. Results (only when analysis is part of the job)
+Loads and combinations in the params, then in SCIA mesh and Linear calculation.
+`python scripts/saf_results.py plan out/<name>_saf.xlsx` lists the pictures (3D displacement, 3D
+stress, slab uz, beam My, column N, reactions) with tree paths and settings and writes `results.yaml`.
+Fill it from SCIA, `saf_results.py check` until it passes. A too-large displacement means the
+structure needs columns or sections, not a smaller picture scale.
+
+## 6. Delivery checklist
 - [ ] SAF xlsx (opens in any SCIA version that reads SAF) and the .esa if finished in SCIA
 - [ ] the SCIA version and licence type used (student output is marked and stays educational)
 - [ ] screenshots: 3D, each storey plan, sections, loads, deflection, moments, reactions
+- [ ] for analysis jobs: the contour pictures from results_plan.md and a passing `saf_results.py check`
 - [ ] assumption list (from `todo`)
 - [ ] for several students: each model differs where their brief differs; check each preview
 

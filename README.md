@@ -7,7 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.3.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -29,7 +29,7 @@
 
 | 技能 | 用途 | 关键能力 |
 | --- | --- | --- |
-| [`scia-engineer`](skills/scia-engineer/SKILL.md) | SCIA 全能助手 | SAF 读写库，SAF 校验，PNG 预览，工程量和荷载汇总（核对支座反力），导出 3D DXF 套图，两个模型逐项对比，导入路线选择（SAF / IFC / AutoConverter / Revit 插件 / DWG / XML），欧标荷载和组合，SCIA 内操作流程，OpenAPI + ADM Python 调用，授权和系统要求 |
+| [`scia-engineer`](skills/scia-engineer/SKILL.md) | SCIA 全能助手 | SAF 读写库，SAF 校验，PNG 预览，工程量和荷载汇总（核对支座反力），导出 3D DXF 套图，两个模型逐项对比，受力云图出图清单和结果核对（3D 位移、3D 应力、楼板挠度、梁柱内力、支座反力），导入路线选择（SAF / IFC / AutoConverter / Revit 插件 / DWG / XML），欧标荷载和组合，SCIA 内操作流程，OpenAPI + ADM Python 调用，授权和系统要求 |
 | [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | 轴网框架建模，CAD 提图，课设批量建模 | `cad_extract.py` 从 DWG/DXF（含天正图层，支持 ODA 或本机 AutoCAD 回退）提取轴网与柱网生成草稿；一个 `params.yaml` 描述整栋楼，支持主轴/辅助轴（`at: main`、分数轴号）、楼层、柱、梁（可挖中庭）、悬挑/次梁（自动打断、铰接）、楼板开洞与凹多边形、坡屋面、墙、支座（或 `supports: none` 纯几何模型）、面/线/点荷载与 EN 组合，多方案一次批量生成 |
 
 ## 快速开始
@@ -52,10 +52,14 @@ python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets
 python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --mm
 python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
 
-# 4. 从 DWG/DXF 图纸提取轴网与柱网草稿（可选依赖 ezdxf）
+# 4. 受力分析云图：列出要在 SCIA 里出的图（路径、组合、取值、设置），算完把 SCIA 的数填进 results.yaml 再核对
+python skills/scia-engineer/scripts/saf_results.py plan skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --scia-version 24
+python skills/scia-engineer/scripts/saf_results.py check skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx skills/scia-frame-model/assets/out/results.yaml
+
+# 5. 从 DWG/DXF 图纸提取轴网与柱网草稿（可选依赖 ezdxf）
 python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o params.yaml
 
-# 5. 批量，一个底稿加多个变体
+# 6. 批量，一个底稿加多个变体
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
@@ -73,6 +77,7 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 - 1.0.5 模式按 saf.guide 发布说明去掉 1.0.5 之后新增的列（偏心、面积、斜向荷载向量、National code 等），属于尽力兼容，没在 19.x/20.x 真机上试过，用前先导个小模型
 - 读取方向更宽：`saf_check`、`saf_report`、`saf_diff`、`saf_to_dxf` 能读 1.0.5 到 2.2.0 的文件，不管是 SCIA、Revit、AutoConverter 还是其他软件导出的，英制单位（ft、in、kip、psf）自动换算成公制，表头大小写空格不一致也能认，只有 Begin node/End node 的梁也能读
 - 学生版和商业版读写 SAF 一样，区别只在授权和水印
+- 云图出图（`saf_results.py`）不挑 SCIA 版本：19.1 到 25 是经典界面，在主树 Results 下；26/2026、2027 是新界面，在 Results 工作区，命令名一样（3D displacement、3D stress、Reactions、1D internal forces、2D displacement），`--scia-version` 只改提示里的菜单位置。脚本只出清单和核对，不替 SCIA 算数
 
 ## 安装到你的 Agent
 
