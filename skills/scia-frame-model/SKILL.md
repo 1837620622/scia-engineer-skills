@@ -1,11 +1,11 @@
 ---
 name: scia-frame-model
 description: Turns building drawings, hand sketches, Revit/CAD screenshots or a coursework brief of a grid-based frame (concrete or steel columns, beams, slabs, atrium voids, sloped roofs, cantilevers, walls) into a SCIA Engineer model through one YAML parameter file and a SAF xlsx, with checks, PNG previews and batch runs for many variants or many students. Use for structural coursework (课设, 课程设计, 毕业设计), commercial or office frames, "build this building in SCIA", 框架结构建模, 批量建模, 轴网建模, 学生作业建模, several similar models, structural analysis with stress/displacement contours (受力分析, 云图), or any request to model a regular grid building in SCIA, Dlubal, SOFiSTiK or another SAF-capable program.
-license: MIT
+license: LicenseRef-Non-Commercial (see LICENSE)
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Output is SAF 2.0.0 for SCIA Engineer 21.1 and later, or SAF 1.0.5 with --saf-version 1.0.5 for SCIA 19.1 to 21.0.
 metadata:
   author: "1837620622"
-  version: "1.4.1"
+  version: "1.5.0"
   saf-version: "2.0.0"
 ---
 
