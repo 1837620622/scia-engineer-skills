@@ -7,8 +7,8 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.4.1-informational)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.5.0-informational)](CHANGELOG.md)
+[![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
 ![Python](https://img.shields.io/badge/python-3.12%20recommended%20%7C%203.9%2B-blue)
@@ -258,4 +258,10 @@ Nemetschek Group; this project is not affiliated with it.
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 [1837620622](https://github.com/1837620622). All rights reserved.
+
+[Non-Commercial Learning License](LICENSE): free for personal study, teaching and academic research only.
+No commercial use, no selling or reselling (including paid coursework or modelling services and listings on
+Xianyu, Taobao or any marketplace), no redistribution or re-upload. Commercial licence or copyright purchase:
+2040168455@qq.com. Third-party parts keep their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Versions up to v1.4.1 were published under MIT; copies obtained before 2026-12-11 keep those terms.
