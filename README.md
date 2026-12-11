@@ -7,7 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.1-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -77,7 +77,8 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 - 1.0.5 模式按 saf.guide 发布说明去掉 1.0.5 之后新增的列（偏心、面积、斜向荷载向量、National code 等），属于尽力兼容，没在 19.x/20.x 真机上试过，用前先导个小模型
 - 读取方向更宽：`saf_check`、`saf_report`、`saf_diff`、`saf_to_dxf` 能读 1.0.5 到 2.2.0 的文件，不管是 SCIA、Revit、AutoConverter 还是其他软件导出的，英制单位（ft、in、kip、psf）自动换算成公制，表头大小写空格不一致也能认，只有 Begin node/End node 的梁也能读
 - 学生版和商业版读写 SAF 一样，区别只在授权和水印
-- 云图出图（`saf_results.py`）不挑 SCIA 版本：19.1 到 25 是经典界面，在主树 Results 下；26/2026、2027 是新界面，在 Results 工作区，命令名一样（3D displacement、3D stress、Reactions、1D internal forces、2D displacement），`--scia-version` 只改提示里的菜单位置。脚本只出清单和核对，不替 SCIA 算数
+- 云图出图（`saf_results.py`）不挑 SCIA 版本：19.1 到 25 是经典界面，在主树 Results 下；26/2026、2027 是新界面，在 Results 工作区，命令名一样（3D displacement、3D stress、Reactions、1D internal forces、2D displacement），`--scia-version` 只改提示里的菜单位置。脚本只出清单和核对，不替 SCIA 算数，也不自己画云图，图都是 SCIA 原生导出，和官方一模一样
+- 4K 出图：SCIA 里右键 Save image to file，宽度填 3840，抗锯齿选 Super，图形窗口调成 16:9 就是 3840x2160；`check` 会读每张图的像素，宽度不到 3840 直接报错，`--exact-4k` 要求正好 3840x2160
 
 ## 安装到你的 Agent
 

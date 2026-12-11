@@ -14,7 +14,8 @@ plan  reads the load cases, combinations, members and slabs of the SAF file and 
         expected total already in it, extreme displacement, moment, axial force, stress, each with
         where it occurs) and the picture list with a done flag
 check reads the filled results.yaml and reports per load case how far the SCIA reaction is from the
-      hand total, whether the displacement meets span/limit, which values and pictures are missing.
+      hand total, whether the displacement meets span/limit, which values and pictures are missing,
+      and the pixel size of every picture (4K: width 3840 by default, --exact-4k for 3840x2160).
       Exit code 1 when a value is missing, a picture file is missing or a check fails.
 """
 from __future__ import annotations
@@ -50,6 +51,39 @@ SLAB_KEYS = [
     ("slab_max_uz_mm", "largest slab deflection uz, SLS (2D Members > 2D displacement)"),
     ("slab_max_uz_at", "which slab / storey"),
 ]
+
+
+def image_size(path: Path) -> Optional[Tuple[int, int]]:
+    """(width, height) of a PNG, JPEG or BMP file from its header, None for other formats."""
+    import struct
+    with open(path, "rb") as fh:
+        head = fh.read(32)
+        if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+            return struct.unpack(">II", head[16:24])
+        if head[:2] == b"BM" and len(head) >= 26:
+            w, h = struct.unpack("<ii", head[18:26])
+            return w, abs(h)
+        if head[:2] == b"\xff\xd8":
+            fh.seek(2)
+            while True:
+                b = fh.read(1)
+                while b and b != b"\xff":
+                    b = fh.read(1)
+                while b == b"\xff":
+                    b = fh.read(1)
+                if not b:
+                    return None
+                marker = b[0]
+                seg = fh.read(2)
+                if len(seg) < 2:
+                    return None
+                ln = struct.unpack(">H", seg)[0]
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    data = fh.read(5)
+                    h, w = struct.unpack(">HH", data[1:5])
+                    return w, h
+                fh.seek(ln - 2, 1)
+    return None
 
 
 def _f(v, d=0.0) -> float:
@@ -216,8 +250,10 @@ def plan(saf: Path, out_dir: Path, ratio: float, uls_name: Optional[str] = None,
           f"Longest beam span {span:.2f} m, deflection limit span/{ratio:g} = "
           f"{span * 1000 / ratio:.1f} mm." if span else "No beams found, no deflection limit.", "",
           ui_note(version), "",
-          "Calculate first (Linear calculation). Save every picture with right-click in the scene > "
-          "Save image to file (PNG) or add it to the Picture gallery; keep the legend in the picture.", "",
+          "Calculate first (Linear calculation). Every picture is SCIA's own drawing, saved by SCIA: "
+          "right-click in the scene > Save image to file > PNG or JPG > width 3840 px (4K UHD; height follows "
+          "the window, so keep the graphic window 16:9 for 3840x2160), anti-aliasing Super, JPEG quality 100, "
+          "isoline palette (legend) On. No screenshots, no redrawn or retouched contours.", "",
           "| # | File | SCIA tree | Result case | Value | Settings | For |", "|---|---|---|---|---|---|---|"]
     for i, f in enumerate(figs, 1):
         md.append(f"| {i} | {f['file']} | {f['path']} | {f['case']} | {f['value']} | {f['settings']} | {f['report']} |")
@@ -231,7 +267,8 @@ def plan(saf: Path, out_dir: Path, ratio: float, uls_name: Optional[str] = None,
     return yml, mdp
 
 
-def check(saf: Path, yml: Path, tol: float, sw_tol: float) -> Tuple[str, bool]:
+def check(saf: Path, yml: Path, tol: float, sw_tol: float, min_width: int = 3840,
+          exact: Optional[Tuple[int, int]] = None) -> Tuple[str, bool]:
     if yaml is None:
         raise SystemExit("ERROR PyYAML is needed: pip install PyYAML")
     data = yaml.safe_load(yml.read_text(encoding="utf-8")) or {}
@@ -258,6 +295,9 @@ def check(saf: Path, yml: Path, tol: float, sw_tol: float) -> Tuple[str, bool]:
         diff = (got_cmp - exp) / exp * 100 if exp else 0.0
         lim = sw_tol if case in sw_cases else tol
         status = "ok" if abs(diff) <= lim else "FAIL"
+        if case in sw_cases and R["self_weight_missing"] and status == "FAIL":
+            status = ("not checked: no section area in the file for "
+                      + ", ".join(sorted(R["self_weight_missing"])) + "; compare by hand")
         if status == "FAIL":
             ok = False
         note = " (self weight: joints counted twice by hand, a few % is normal)" if case in sw_cases else ""
@@ -294,7 +334,23 @@ def check(saf: Path, yml: Path, tol: float, sw_tol: float) -> Tuple[str, bool]:
             out.append(f"- MISSING FILE {f.get('id')}: {p}")
             ok = False
         else:
-            out.append(f"- ok {f.get('id')}: {f.get('file')}")
+            size = image_size(p)
+            if size is None:
+                out.append(f"- ok {f.get('id')}: {f.get('file')} (size not read: not PNG/JPEG/BMP)")
+                continue
+            w, h = size
+            msg = f"{f.get('file')} {w}x{h}"
+            if exact and (w, h) != exact:
+                out.append(f"- WRONG SIZE {f.get('id')}: {msg}, needs {exact[0]}x{exact[1]} "
+                           "(Save image to file width 3840 with the graphic window at 16:9)")
+                ok = False
+            elif w < min_width:
+                out.append(f"- TOO SMALL {f.get('id')}: {msg}, needs width >= {min_width} "
+                           "(right-click > Save image to file, width 3840, anti-aliasing super)")
+                ok = False
+            else:
+                ratio = "" if abs(w / h - 16 / 9) < 0.01 else " (not 16:9: window aspect differs)"
+                out.append(f"- ok {f.get('id')}: {msg}{ratio}")
     out += ["", "All checks passed." if ok else "Not finished: fix the items above before writing the report.", ""]
     return "\n".join(out), ok
 
@@ -314,6 +370,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     c.add_argument("results", type=Path)
     c.add_argument("--tol", type=float, default=2.0, help="allowed reaction difference in %% (default 2)")
     c.add_argument("--sw-tol", type=float, default=6.0, help="allowed difference for the self-weight case in %% (default 6)")
+    c.add_argument("--min-width", type=int, default=3840,
+                   help="smallest picture width in pixels (default 3840 = 4K UHD; 0 skips the size check)")
+    c.add_argument("--exact-4k", action="store_true", help="every picture must be exactly 3840x2160")
     c.add_argument("-o", "--out", type=Path, help="write the Markdown check here")
     a = ap.parse_args(argv)
     if not a.saf.is_file():
@@ -331,7 +390,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not a.results.is_file():
         print(f"ERROR file not found: {a.results}")
         return 1
-    md, ok = check(a.saf, a.results, a.tol, a.sw_tol)
+    md, ok = check(a.saf, a.results, a.tol, a.sw_tol, a.min_width, (3840, 2160) if a.exact_4k else None)
     if a.out:
         a.out.write_text(md, encoding="utf-8")
         print(f"written {a.out}")

@@ -7,7 +7,7 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.1-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -91,7 +91,9 @@ Check structure data, Connect members/nodes, mesh and calculate.
 - result pictures (`saf_results.py`) work with every SCIA version: 19.1 to 25 classic interface (Main tree >
   Results), 26/2026 and 2027 new interface (Results workstation), same command names (3D displacement, 3D stress,
   Reactions, 1D internal forces, 2D displacement); `--scia-version` only changes where the menu note points. The
-  script plans and checks; SCIA does the calculation
+  script plans and checks; SCIA does the calculation and draws every picture (never redrawn, so they match the official output)
+- 4K pictures: right-click > Save image to file, width 3840, anti-aliasing Super, graphic window at 16:9 for 3840x2160;
+  `check` reads every picture's pixel size and fails below width 3840 (`--exact-4k` for exactly 3840x2160)
 
 ## Install for your agent
 
