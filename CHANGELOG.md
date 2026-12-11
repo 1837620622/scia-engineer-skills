@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 - 2026-12-11
+- Licence changed from MIT to the Non-Commercial Learning License (all rights reserved): personal study,
+  teaching and academic research only; no commercial use, selling, reselling or redistribution; commercial
+  licence or copyright purchase by email (2040168455@qq.com). English text authoritative, Chinese translation
+  included; governing law PRC, protected under the Berne Convention and TRIPS. Copies of v1.4.1 and earlier
+  obtained before 2026-12-11 keep the MIT terms
+- `THIRD_PARTY_NOTICES.md`: SCIA's MIT notice for the OpenAPI example the demo is adapted from, SAF format rights
+- SKILL.md `license` fields, README badges and licence sections updated
+
 ## 1.4.1 - 2026-12-11
 - 4K result pictures: `saf_results.py check` reads the pixel size of every PNG/JPEG/BMP picture and fails below
   width 3840 (`--min-width`, 0 to skip), `--exact-4k` requires exactly 3840x2160, other aspect ratios are flagged;

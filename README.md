@@ -7,8 +7,8 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.4.1-informational)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.5.0-informational)](CHANGELOG.md)
+[![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
 ![Python](https://img.shields.io/badge/python-3.12%20recommended%20%7C%203.9%2B-blue)
@@ -222,4 +222,9 @@ scia-engineer-skills/
 
 ## 许可
 
-[MIT](LICENSE)
+版权所有 (c) 2026 [1837620622](https://github.com/1837620622)，保留所有权利。
+
+[非商业学习许可](LICENSE)：仅限个人学习、教学和学术研究免费使用。禁止任何商业使用，禁止出售、转售（包括代做课设、
+代建模等付费服务，以及在闲鱼、淘宝等任何平台上架），禁止再分发或重新上传。商业授权或购买版权请发邮件至
+2040168455@qq.com。协议以英文文本为准，附中文译本。第三方部分保留其原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+v1.4.1 及以前的版本以 MIT 发布，2026-12-11 之前获得的副本仍按 MIT。

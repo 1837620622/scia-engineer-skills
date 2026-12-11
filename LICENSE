@@ -1,24 +1,171 @@
-MIT License
+SCIA Engineer Skills - Non-Commercial Learning License
+Version 1.0, effective 11 December 2026
 
-Copyright (c) 2026 1837620622
+Copyright (c) 2026 1837620622 (https://github.com/1837620622). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The English text of this License is the authoritative version. A Chinese translation
+follows for convenience; if the two differ, the English text prevails.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Definitions
+   "Software" means everything in this repository and every release of it: source code,
+   scripts, skills, documentation, references, examples, templates and generated files,
+   in whole or in part, in original or modified form.
+   "Licensor" means the copyright holder named above.
+   "You" means any person or legal entity that obtains or uses the Software.
+   "Commercial Use" means any use intended for or directed toward commercial advantage or
+   monetary compensation, directly or indirectly, including without limitation: selling,
+   reselling, renting, sublicensing or bundling the Software; offering paid services,
+   paid coursework, paid modelling, paid consulting or any paid work produced with the
+   Software; using it inside a business or for a client; and listing it, or anything made
+   with it, on any marketplace or sales platform (for example Xianyu, Taobao, Fiverr or
+   any app store).
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Licence grant (learning only)
+   Subject to full compliance with this License, the Licensor grants You a personal,
+   worldwide, non-exclusive, non-transferable, non-sublicensable, revocable, royalty-free
+   licence to download, read, run and modify the Software solely for Your own personal,
+   non-commercial study, teaching or academic research.
 
-Portions of skills/scia-engineer/scripts/scia_openapi_demo.py are adapted from
-https://github.com/scia-garage/open-api-adm-jupyter, MIT License, Copyright (c) 2025 SCIA nv.
+3. Restrictions
+   You must not, without the Licensor's prior written permission:
+   (a) make any Commercial Use of the Software;
+   (b) sell, resell, rent, lease, license or otherwise transfer the Software or any copy,
+       modified version or derivative work of it, whether for money or not;
+   (c) redistribute, publish, mirror or re-upload the Software or a modified version of
+       it, except a link to this repository;
+   (d) remove, alter or obscure any copyright, licence or attribution notice;
+   (e) claim authorship of the Software or present it as Your own work;
+   (f) use the Software, or its name, to train, build or market a competing product or
+       service;
+   (g) use the Software in breach of any applicable law, or of the licence terms of
+       third-party software it works with (including SCIA Engineer).
+   Any use not expressly granted in Section 2 is reserved by the Licensor.
+
+4. Commercial licence and copyright purchase
+   Commercial Use, redistribution, or purchase or assignment of the copyright requires a
+   separate written agreement with the Licensor. Contact: 2040168455@qq.com
+
+5. Third-party components
+   Parts of the Software are based on third-party works that remain under their own
+   licences, listed in THIRD_PARTY_NOTICES.md. Nothing in this License restricts rights
+   You have under those licences for those parts.
+
+6. Trademarks
+   SCIA, SCIA Engineer and related names are trademarks of their respective owners. This
+   License grants no trademark rights. The Software is an independent project and is not
+   affiliated with, endorsed by or sponsored by SCIA nv or Nemetschek.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING WITHOUT LIMITATION THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE, ACCURACY AND NON-INFRINGEMENT. The Software is a learning aid. It
+   is not a substitute for the judgement of a qualified engineer; every structural model,
+   result and design must be checked independently before any real use.
+
+8. Limitation of liability
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE LICENSOR BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES,
+   OR ANY LOSS OF PROFITS, DATA, ACADEMIC STANDING OR PROPERTY, ARISING OUT OF OR IN
+   CONNECTION WITH THE SOFTWARE OR ITS USE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGES.
+
+9. Termination
+   This License terminates automatically, without notice, if You breach any of its terms.
+   On termination You must stop all use and destroy all copies of the Software in Your
+   possession. The Licensor may pursue all remedies available at law or in equity,
+   including injunctive relief and damages. Sections 3 and 6 to 11 survive termination.
+
+10. Governing law and disputes
+   This License is governed by the laws of the People's Republic of China (excluding the
+   laws of Hong Kong, Macao and Taiwan), without regard to conflict-of-law rules. The
+   United Nations Convention on Contracts for the International Sale of Goods does not
+   apply. Any dispute shall be submitted to the competent people's court at the
+   Licensor's place of domicile. The Software is protected as a literary work under the
+   Copyright Law of the People's Republic of China, the Regulations on the Protection of
+   Computer Software, the Berne Convention for the Protection of Literary and Artistic
+   Works and the WTO TRIPS Agreement, and under the copyright laws of every country where
+   it is used. Nothing in this Section prevents the Licensor from seeking urgent relief
+   in any court with jurisdiction.
+
+11. General
+   If any provision is held unenforceable, it shall be enforced to the maximum extent
+   permissible and the rest of this License remains in effect. No failure or delay by the
+   Licensor in enforcing a right is a waiver of it. This License is the entire agreement
+   between You and the Licensor on its subject and may be changed only in writing by the
+   Licensor. Versions of the Software published before the effective date of this
+   License under the MIT License remain available under the MIT License for copies
+   obtained before that date; this License applies to every later version.
+
+--------------------------------------------------------------------------------------
+
+SCIA Engineer Skills 非商业学习许可协议（中文译本）
+第 1.0 版，2026 年 12 月 11 日生效
+
+版权所有 (c) 2026 1837620622（https://github.com/1837620622），保留所有权利。
+
+本协议以英文文本为准，中文译本仅供参考；两者不一致时，以英文文本为准。
+
+1. 定义
+   “本软件”指本仓库及其所有发布版本中的全部内容，包括源代码、脚本、技能、文档、参考资料、
+   示例、模板及生成文件，无论整体或部分、原始或修改形式。
+   “许可人”指上述版权人。
+   “您”指获取或使用本软件的任何个人或法律实体。
+   “商业使用”指以直接或间接获取商业利益或金钱报酬为目的的任何使用，包括但不限于：出售、转售、
+   出租、再许可或捆绑本软件；利用本软件提供付费服务、代做作业、代建模、咨询或任何付费成果；
+   在企业内部或为客户使用；以及在任何交易平台（如闲鱼、淘宝、Fiverr 或任何应用商店）上架本软件
+   或用其制作的成果。
+
+2. 许可授予（仅供学习）
+   在您完全遵守本协议的前提下，许可人授予您一项个人的、全球范围的、非独占的、不可转让的、
+   不可再许可的、可撤销的、免费的许可，仅可为您本人的非商业学习、教学或学术研究目的下载、阅读、
+   运行和修改本软件。
+
+3. 限制
+   未经许可人事先书面同意，您不得：
+   (a) 对本软件进行任何商业使用；
+   (b) 出售、转售、出租、许可或以其他方式转让本软件或其任何副本、修改版本或衍生作品，无论是否收费；
+   (c) 再分发、公开发布、镜像或重新上传本软件或其修改版本（链接到本仓库除外）；
+   (d) 删除、修改或遮盖任何版权、许可或署名声明；
+   (e) 声称本软件为您的作品或冒充作者；
+   (f) 利用本软件或其名称训练、开发或推广竞争性产品或服务；
+   (g) 违反适用法律，或违反与本软件配合使用的第三方软件（包括 SCIA Engineer）的许可条款使用本软件。
+   第 2 条未明确授予的一切权利均由许可人保留。
+
+4. 商业授权与版权购买
+   商业使用、再分发，或购买、受让版权，须与许可人另行签订书面协议。联系邮箱：2040168455@qq.com
+
+5. 第三方组件
+   本软件部分内容基于第三方作品，仍适用其各自许可，详见 THIRD_PARTY_NOTICES.md。本协议不限制
+   您依该等许可对相应部分享有的权利。
+
+6. 商标
+   SCIA、SCIA Engineer 及相关名称为其各自权利人的商标。本协议不授予任何商标权。本软件为独立项目，
+   与 SCIA nv 或 Nemetschek 无关联，未获其认可或赞助。
+
+7. 不提供担保
+   本软件按“现状”提供，不附带任何明示或默示担保，包括但不限于适销性、特定用途适用性、准确性和
+   不侵权的担保。本软件仅为学习辅助工具，不能替代合格工程师的专业判断；任何结构模型、计算结果和
+   设计在实际使用前都必须经过独立核查。
+
+8. 责任限制
+   在适用法律允许的最大范围内，许可人对因本软件或其使用引起或与之相关的任何直接、间接、附带、
+   特殊、后果性或惩罚性损害，或任何利润、数据、学业成绩或财产损失，均不承担责任，即使已被告知
+   发生该等损害的可能性。
+
+9. 终止
+   如您违反本协议任何条款，本协议自动终止，无需通知。终止后，您必须停止一切使用并销毁您持有的
+   本软件全部副本。许可人可寻求法律或衡平法上的一切救济，包括禁令和损害赔偿。第 3 条及第 6 至
+   11 条在终止后继续有效。
+
+10. 适用法律与争议解决
+   本协议适用中华人民共和国法律（不含港澳台地区法律），不适用冲突法规则，亦不适用《联合国国际
+   货物销售合同公约》。任何争议提交许可人住所地有管辖权的人民法院解决。本软件作为文字作品受
+   《中华人民共和国著作权法》《计算机软件保护条例》《保护文学和艺术作品伯尔尼公约》及世界贸易
+   组织《与贸易有关的知识产权协定》（TRIPS）保护，并受其使用地所在国家著作权法保护。本条不妨碍
+   许可人向任何有管辖权的法院申请紧急救济。
+
+11. 其他
+   任何条款被认定无法执行的，应在允许的最大范围内执行，其余条款继续有效。许可人未行使或延迟行使
+   任何权利，不构成对该权利的放弃。本协议构成您与许可人就本协议事项的完整协议，仅可由许可人以
+   书面形式修改。本协议生效日之前以 MIT 许可发布的版本，对于在该日期之前获得的副本仍适用 MIT
+   许可；此后的所有版本均适用本协议。
