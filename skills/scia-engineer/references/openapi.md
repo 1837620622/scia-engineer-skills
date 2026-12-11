@@ -7,7 +7,7 @@ calculate and read results. Official examples (MIT): github.com/scia-garage/open
 
 ## Setup (Windows)
 1. Install SCIA Engineer, run it once with a valid licence.
-2. 64-bit Python 3.x, `pip install pythonnet psutil`.
+2. 64-bit Python 3.x, `pip install pythonnet psutil` (SCIA's notebook pins pythonnet 3.0.5, psutil 7.0).
 3. Find the version key in regedit: HKCU\Software\SCIA\ESA\<version>\Admin\Dir (values SYSTEM, Temp).
 4. Add references to the ADM dlls and to SCIA.OpenAPI.dll from the installation folder (not the
    OpenAPI_dll subfolder copy). scripts/scia_openapi_demo.py does this.
@@ -15,10 +15,18 @@ calculate and read results. Official examples (MIT): github.com/scia-garage/open
 ## Flow (scripts/scia_openapi_demo.py)
 ADM model -> materials -> parametric cross-section (UnitsNet lengths) -> StructuralPointConnection ->
 StructuralCurveMember -> StructuralPointSupport with Constraint (Rigid/Free) -> load group -> load cases
--> StructuralCurveAction -> ValidateModel -> kill stray SCIA processes -> Environment.RunSCIAEngineer
+-> StructuralCurveAction -> StructuralLoadCombination (ULS, linear) -> ValidateModel -> kill stray SCIA processes -> Environment.RunSCIAEngineer
 -> PrepareBasicEmptyFile -> OpenProject -> CreateAdmObject for every element ->
 RefreshModel_ToSCIAEngineer -> RunCalculation -> InitializeResultsAPI -> ResultKey (load case, beam,
-eFemBeamInnerForces / eFemBeamDeformation) -> LoadResult -> CSV.
+eFemBeamInnerForces / eFemBeamDeformation) -> LoadResult -> CSV. Same calls, names and order as the official notebook
+(checked against scia-garage/open-api-adm-jupyter, 2025-09); values come back in SI units (N, N.m, m).
+The notebook reuses the section count of the forces result for the deformation result; the demo
+reads it per result.
+
+## Contour pictures
+OpenAPI gives numbers, not SCIA's contour pictures. Pictures for a report come from SCIA itself
+(Save image to file), see results-contours.md; never redraw contours from API numbers and present
+them as SCIA output.
 
 ## Limits and cautions
 - Windows only; one SCIA instance; close SCIA started by hand first.

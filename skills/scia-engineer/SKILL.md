@@ -5,7 +5,7 @@ license: MIT
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.4.0"
+  version: "1.4.1"
   saf-version: "2.0.0"
 ---
 
@@ -101,7 +101,7 @@ After calculating in SCIA, the sum of vertical reactions per load case must equa
 Coursework nearly always wants a 3D displacement and a 3D stress picture, slab deflection isobands and
 internal force diagrams with the extreme values. `saf_results.py plan` lists each picture with its SCIA
 tree path, result case and settings, and writes `results.yaml` with the expected reaction sums. Take
-the pictures in SCIA, copy the values from SCIA into the form, run `check`. Never write a number SCIA
+the pictures in SCIA (SCIA's own drawings, Save image to file at width 3840 for 4K, never redrawn), copy the values from SCIA into the form, run `check`. Never write a number SCIA
 did not give, never call a failed deflection acceptable. Details and version notes:
 references/results-contours.md.
 

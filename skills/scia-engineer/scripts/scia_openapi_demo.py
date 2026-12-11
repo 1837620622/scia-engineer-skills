@@ -3,7 +3,7 @@
 
 Builds a simply supported beam in the Analysis Data Model (ADM), sends it to SCIA
 Engineer, runs the linear calculation and writes the internal forces and deflection
-to CSV. Use it as the template for scripted calculation; for geometry only, a SAF
+to CSV (SI units: N, N.m, m, rad). Use it as the template for scripted calculation; for geometry only, a SAF
 file (saf_writer.py) is simpler and works on any OS.
 
 Adapted from SCIA's official example notebook
@@ -188,6 +188,15 @@ def build_model(span_mm: float, load_kn_m: float):
         UnitsNet.ForcePerLength(load_kn_m, UnitsNet.Units.ForcePerLengthUnit.KilonewtonPerMeter), g2, ref)
     load.Direction = adm.Enums.ActionDirection.Z
     add(load)
+    # ULS combination exactly as in SCIA's example notebook (1.35 G): shows how combinations go into the ADM
+    data = System.Collections.Generic.List[adm.Subtypes.StructuralLoadCombinationData]()
+    data.Add(adm.Subtypes.StructuralLoadCombinationData(sw, 1.35, 1.0))
+    data.Add(adm.Subtypes.StructuralLoadCombinationData(g2, 1.35, 1.0))
+    combo = adm.Loads.StructuralLoadCombination(System.Guid.NewGuid(), "ULS",
+                                                adm.Enums.LoadCaseCombinationCategory.UltimateLimitState, data)
+    combo.Description = "ultimate limit state"
+    combo.Type = adm.Enums.LoadCaseCombinationType.Linear
+    add(combo)
     service.ValidateModel(model)
     scope.Dispose()
     return model
@@ -198,7 +207,7 @@ def kill_scia() -> None:
     for proc in psutil.process_iter(["pid", "name"]):
         if (proc.info["name"] or "").lower() in CHILD_PROCESSES:
             proc.kill()
-            time.sleep(3)
+            time.sleep(5)
 
 
 def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
@@ -256,6 +265,7 @@ def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
                 path = out / f"B1_{lc}_{kind}.csv"
                 with path.open("w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh)
+                    # the Results API returns SI units: N, N.m, m, rad (as in SCIA's example notebook)
                     w.writerow(["x [m]"] + cols)
                     for s in range(n):
                         w.writerow([r.GetSectionPosX(s)] + [r.GetValue(i, s) for i in range(len(cols))])

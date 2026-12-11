@@ -1,5 +1,10 @@
 # Results pictures (contour plots, 云图) and the numbers behind them
 
+**Every contour picture is SCIA's own drawing, saved by SCIA.** The skill never draws a contour:
+`saf_preview.py` pictures are model previews, not results. No redrawn, recoloured or retouched result
+pictures, no matplotlib contours from exported numbers presented as SCIA output. That way the
+pictures look exactly like the official ones (same colour palette, legend, watermark).
+
 Most coursework asks for "stress and displacement contours" (受力云图): a 3D displacement picture, a
 3D stress picture, often slab deflection isobands and beam/column internal force diagrams, plus the
 extreme values in the text. SCIA draws all of them after a linear calculation. The scripts cannot
@@ -59,6 +64,21 @@ faster for the deformed shape of the whole building.
 
 Concrete is not a von Mises material. For an RC frame show sigma_x (normal stress along the member,
 tension and compression) and name it in the caption; use sigma_E only when the brief asks for it.
+
+## 4K export (3840 x 2160), as SCIA recommends
+SCIA FAQ "Create high resolution pictures": right-click in the graphic window > **Save image to file**
+> choose PNG (or JPG) > in the image properties dialog:
+- **Width 3840** px (allowed 10 to 100000). The height follows the aspect ratio of the graphic window,
+  so for exactly 3840 x 2160 make the window 16:9 first: maximise SCIA on a 16:9 screen and dock or
+  close side panels until the drawing area is 16:9 (check: width / height = 1.778).
+- **Anti-aliasing: Super** (smooth lines and isobands).
+- JPEG quality 100 when JPG is used; PNG is lossless and preferred.
+- **Isoline palette** (the legend) On, coordinate axes as the brief wants.
+- Perspective view and rendering give the nicest 3D pictures; turn structure nodes off.
+Picture gallery pictures have their own width and height (Picture gallery manager > picture
+properties); set 3840 x 2160 there when pictures go through the gallery or the Engineering report.
+`saf_results.py check` reads each PNG/JPG/BMP header: width below 3840 fails (`--min-width`),
+`--exact-4k` requires exactly 3840 x 2160, other ratios are flagged.
 
 ## Making the picture readable
 - Drawing setup 2D: Isobands (smooth) for contours, Numbers for values; legend on; same colour scale

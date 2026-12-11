@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.1 - 2026-12-11
+- 4K result pictures: `saf_results.py check` reads the pixel size of every PNG/JPEG/BMP picture and fails below
+  width 3840 (`--min-width`, 0 to skip), `--exact-4k` requires exactly 3840x2160, other aspect ratios are flagged;
+  `results_plan.md` gives SCIA's high-resolution export settings (Save image to file, width 3840, anti-aliasing
+  Super, legend on, 16:9 graphic window)
+- `results-contours.md`: pictures are always SCIA's own drawings, never redrawn, so they match the official output;
+  new 4K export section (from SCIA FAQ "Create high resolution pictures"), Picture gallery size
+- OpenAPI checked call by call against SCIA's official notebook (scia-garage/open-api-adm-jupyter):
+  `scia_openapi_demo.py` adds the ULS load combination the official example builds, waits 5 s after killing a
+  stray SCIA process like the example, and states the SI units of the CSV values; `openapi.md` notes pythonnet
+  3.0.5 / psutil 7.0 as pinned by SCIA and that API numbers are not SCIA pictures
+
 ## 1.4.0 - 2026-12-11
 - New `saf_results.py` (scia-engineer, synced to scia-frame-model): result pictures (stress and displacement
   contours, 云图) for coursework and analysis jobs. `plan` reads a SAF model and writes `results_plan.md` (every
