@@ -510,12 +510,23 @@ def test_saf_results_plan_and_check():
         for case, d in form["reactions"].items():
             d["scia_Rz_kN"] = d["expected_Rz_kN"] * 1.005
         form["results"] = {k: 1.0 for k in form["results"]}
+        import struct
+        png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 3840, 2160) + b"\x08\x02\x00\x00\x00"
         for f in form["figures"]:
-            (t / f["file"]).write_bytes(b"png")
+            (t / f["file"]).write_bytes(png)
             f["done"] = True
         (t / "results.yaml").write_text(yaml.safe_dump(form), encoding="utf-8")
         code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml")
-        assert code == 0 and "All checks passed" in log, log
+        assert code == 0 and "All checks passed" in log and "3840x2160" in log, log
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml", "--exact-4k")
+        assert code == 0, log
+        small = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1920, 1080) + b"\x08\x02\x00\x00\x00"
+        (t / form["figures"][0]["file"]).write_bytes(small)
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml")
+        assert code == 1 and "TOO SMALL" in log, log
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml", "--min-width", "0")
+        assert code == 0, log
+        (t / form["figures"][0]["file"]).write_bytes(png)
         first = next(iter(form["reactions"]))
         form["reactions"][first]["scia_Rz_kN"] = form["reactions"][first]["expected_Rz_kN"] * 1.5
         form["results"]["max_displacement_mm"] = form["deflection_limit"]["limit_mm"] * 2
