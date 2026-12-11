@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "skills" / "scia-engineer"
 SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "scripts/saf_report.py",
-          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "assets/saf-2.0.0-headers.json"]
+          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "scripts/saf_results.py", "assets/saf-2.0.0-headers.json"]
 
 
 def _same(a: Path, b: Path) -> bool:

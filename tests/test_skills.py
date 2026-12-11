@@ -491,9 +491,44 @@ def test_cad_extract_prefers_dote_skips_elevations_unique_labels():
         assert "X1@0" in log and "1@7200" in log, log
 
 
+def test_saf_results_plan_and_check():
+    import yaml
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        code, log = run(FRM / "frame_builder.py", ROOT / "skills" / "scia-frame-model" / "assets" / "params.example.yaml",
+                        "-o", t / "frame_saf.xlsx")
+        assert code == 0, log
+        model = t / "frame_saf.xlsx"
+        code, log = run(ENG / "saf_results.py", "plan", model, "--scia-version", "2026")
+        assert code == 0, log
+        plan_md = (t / "results_plan.md").read_text(encoding="utf-8")
+        assert "3D displacement" in plan_md and "3D stress" in plan_md and "new interface" in plan_md
+        form = yaml.safe_load((t / "results.yaml").read_text(encoding="utf-8"))
+        assert form["deflection_limit"]["span_m"] > 0 and form["reactions"]
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml")
+        assert code == 1 and "MISSING" in log, log
+        for case, d in form["reactions"].items():
+            d["scia_Rz_kN"] = d["expected_Rz_kN"] * 1.005
+        form["results"] = {k: 1.0 for k in form["results"]}
+        for f in form["figures"]:
+            (t / f["file"]).write_bytes(b"png")
+            f["done"] = True
+        (t / "results.yaml").write_text(yaml.safe_dump(form), encoding="utf-8")
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml")
+        assert code == 0 and "All checks passed" in log, log
+        first = next(iter(form["reactions"]))
+        form["reactions"][first]["scia_Rz_kN"] = form["reactions"][first]["expected_Rz_kN"] * 1.5
+        form["results"]["max_displacement_mm"] = form["deflection_limit"]["limit_mm"] * 2
+        (t / "results.yaml").write_text(yaml.safe_dump(form), encoding="utf-8")
+        code, log = run(ENG / "saf_results.py", "check", model, t / "results.yaml")
+        assert code == 1 and "FAIL" in log and "EXCEEDS" in log, log
+        assert (FRM / "saf_results.py").read_text(encoding="utf-8") == (ENG / "saf_results.py").read_text(encoding="utf-8")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:
         fn()
         print(f"ok {fn.__name__}")
     print(f"{len(tests)} tests passed")
+

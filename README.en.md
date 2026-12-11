@@ -7,7 +7,7 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.3.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -33,7 +33,7 @@ The same SAF also opens in Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA and other 
 
 | Skill | For | Highlights |
 | --- | --- | --- |
-| [`scia-engineer`](skills/scia-engineer/SKILL.md) | Everything SCIA | SAF writer library, SAF validator, PNG preview, take-off and load totals per load case (reaction check), 3D DXF export, model-to-model diff, import route choice (SAF / IFC / AutoConverter / Revit link / DWG / XML), Eurocode loads and combinations, the workflow inside SCIA, OpenAPI + ADM from Python, licences and system requirements |
+| [`scia-engineer`](skills/scia-engineer/SKILL.md) | Everything SCIA | SAF writer library, SAF validator, PNG preview, take-off and load totals per load case (reaction check), 3D DXF export, model-to-model diff, stress/displacement contour plan and result check (3D displacement, 3D stress, slab deflection, beam/column forces, reactions), import route choice (SAF / IFC / AutoConverter / Revit link / DWG / XML), Eurocode loads and combinations, the workflow inside SCIA, OpenAPI + ADM from Python, licences and system requirements |
 | [`scia-frame-model`](skills/scia-frame-model/SKILL.md) | Grid buildings, CAD extraction, coursework, batches | `cad_extract.py` reads DWG/DXF plans (including TArch layers, ODA or local Windows AutoCAD fallback) into draft `params.yaml`; one YAML per building: main/auxiliary grids (`at: main`, fractional labels), storeys, columns, beams (with atrium exclusions), cantilever/secondary beams (auto split, hinges), slabs with openings or concave outlines, sloped roofs, walls, supports (or `supports: none` for geometry-only models), area/line/point loads, EN combinations; many variants in one run |
 
 ## Quick start
@@ -56,10 +56,15 @@ python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets
 python skills/scia-engineer/scripts/saf_to_dxf.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --mm
 python skills/scia-engineer/scripts/saf_diff.py a_saf.xlsx b_saf.xlsx
 
-# 4. extract grids and columns from a DWG/DXF floor plan into a draft params.yaml (optional: ezdxf)
+# 4. stress/displacement contours: the pictures to take in SCIA (tree path, combination, value, settings),
+#    then fill results.yaml from SCIA and check it against the hand totals
+python skills/scia-engineer/scripts/saf_results.py plan skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --scia-version 24
+python skills/scia-engineer/scripts/saf_results.py check skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx skills/scia-frame-model/assets/out/results.yaml
+
+# 5. extract grids and columns from a DWG/DXF floor plan into a draft params.yaml (optional: ezdxf)
 python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o params.yaml
 
-# 5. batch: one base building plus variants
+# 6. batch: one base building plus variants
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
@@ -83,6 +88,10 @@ Check structure data, Connect members/nodes, mesh and calculate.
   Revit, AutoConverter or any other exporter, convert imperial units (ft, in, kip, psf) to metric, match headers
   regardless of case and spacing, and read members that only have Begin node / End node
 - student and commercial licences read and write SAF the same way; only the licence terms and watermark differ
+- result pictures (`saf_results.py`) work with every SCIA version: 19.1 to 25 classic interface (Main tree >
+  Results), 26/2026 and 2027 new interface (Results workstation), same command names (3D displacement, 3D stress,
+  Reactions, 1D internal forces, 2D displacement); `--scia-version` only changes where the menu note points. The
+  script plans and checks; SCIA does the calculation
 
 ## Install for your agent
 

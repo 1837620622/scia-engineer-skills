@@ -1,11 +1,11 @@
 ---
 name: scia-engineer
-description: All-round SCIA Engineer assistant for structural models. Builds analysis models as SAF (Structural Analysis Format) xlsx files with Python, validates and previews SAF files without SCIA, picks the right import route (SAF, IFC, SCIA AutoConverter, Revit link, DWG, XML), sets up load cases and Eurocode combinations, explains the steps inside SCIA (check structure, mesh, calculate, results, concrete and steel checks, report), drives SCIA through the OpenAPI/ADM from Python, and covers licences, versions and system requirements. Use when the user mentions SCIA, SCIA Engineer, Nemetschek SCIA, SAF, saf.guide, .esa files, structural analysis model, FEM model of a building, beam/column/slab model, load combinations EN 1990, or asks in Chinese about SCIA建模, 结构建模, 有限元建模, SAF文件, 导入SCIA, 荷载组合, 内力计算, 配筋验算.
+description: All-round SCIA Engineer assistant for structural models. Builds analysis models as SAF (Structural Analysis Format) xlsx files with Python, validates and previews SAF files without SCIA, picks the right import route (SAF, IFC, SCIA AutoConverter, Revit link, DWG, XML), sets up load cases and Eurocode combinations, explains the steps inside SCIA (check structure, mesh, calculate, results, concrete and steel checks, report), drives SCIA through the OpenAPI/ADM from Python, and covers licences, versions and system requirements. Use when the user mentions SCIA, SCIA Engineer, Nemetschek SCIA, SAF, saf.guide, .esa files, structural analysis model, FEM model of a building, result pictures, stress or displacement contours, beam/column/slab model, load combinations EN 1990, or asks in Chinese about SCIA建模, 结构建模, 有限元建模, SAF文件, 导入SCIA, 荷载组合, 内力计算, 配筋验算, 受力分析, 云图, 位移云图, 应力云图.
 license: MIT
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.3.0"
+  version: "1.4.0"
   saf-version: "2.0.0"
 ---
 
@@ -25,6 +25,7 @@ Work from files and scripts, not from clicking. The default path is: parameters 
 | An existing SAF / exported model to review | `scripts/saf_check.py`, `saf_preview.py`, `saf_report.py`, `saf_to_dxf.py` | this file, section 4 |
 | Two versions of a model, or several students' models | `scripts/saf_diff.py` | this file, section 4 |
 | Needs numbers (internal forces, deflections) from a script | SCIA OpenAPI + ADM via pythonnet, `scripts/scia_openapi_demo.py` | references/openapi.md |
+| Needs stress/displacement contours (云图, 受力分析) for a report | `scripts/saf_results.py plan` -> pictures in SCIA -> `saf_results.py check` | references/results-contours.md |
 | Wants to learn / do it by hand in SCIA | Step list in references/scia-workflow.md | references/scia-workflow.md |
 
 Ask only for what changes the model: geometry (grid, levels), sections and materials, supports,
@@ -85,6 +86,8 @@ python scripts/saf_preview.py model_saf.xlsx        # PNG: 3D view + one plan pe
 python scripts/saf_report.py model_saf.xlsx         # take-off (m, m2, m3, t) + total load per load case
 python scripts/saf_to_dxf.py model_saf.xlsx         # 3D DXF to overlay on the client's CAD plans
 python scripts/saf_diff.py a_saf.xlsx b_saf.xlsx    # what differs between two models (variants, students)
+python scripts/saf_results.py plan model_saf.xlsx   # result pictures to take in SCIA + results.yaml form
+python scripts/saf_results.py check model_saf.xlsx results.yaml   # SCIA values vs hand totals, limits, gaps
 ```
 Fix every error. Read every warning: floating nodes or members not connected to a support mean a
 mechanism in SCIA. Compare the preview and the quantities (member length per section, slab area
@@ -93,19 +96,28 @@ Windows PC with SCIA; the free online SAF viewer of SCIA AutoConverter is a seco
 After calculating in SCIA, the sum of vertical reactions per load case must equal minus the totals
 `saf_report.py` prints; a big difference means a load on the wrong element or a missing one.
 
-## 5. Loads and code
+## 5. Results pictures (contours, 云图)
+
+Coursework nearly always wants a 3D displacement and a 3D stress picture, slab deflection isobands and
+internal force diagrams with the extreme values. `saf_results.py plan` lists each picture with its SCIA
+tree path, result case and settings, and writes `results.yaml` with the expected reaction sums. Take
+the pictures in SCIA, copy the values from SCIA into the form, run `check`. Never write a number SCIA
+did not give, never call a failed deflection acceptable. Details and version notes:
+references/results-contours.md.
+
+## 6. Loads and code
 
 Self weight is its own load case (`Self weight` load type, SCIA computes it). Area loads go on 2D
 members, line loads on members. Typical EN values, psi factors and the combination rules are in
 references/loads-eurocode.md. State the code, the categories and the values in the delivery.
 
-## 6. Scripting SCIA itself (Windows)
+## 7. Scripting SCIA itself (Windows)
 
 `scripts/scia_openapi_demo.py --scia-version 24` (or 25, 26; default the newest installed, `--list-versions` to see them) builds a beam in the ADM, runs SCIA, calculates
 and writes internal forces to CSV (adapted from SCIA's MIT-licensed scia-garage example).
 Read references/openapi.md before extending it.
 
-## 7. Licences and setup
+## 8. Licences and setup
 
 Windows only (2027: Windows 11 64-bit or Server 2025; 2026 also Windows 10). Minimum 16 GB RAM,
 32 GB recommended for large models. Student licence: free, one year, renewable, non-commercial,

@@ -1,11 +1,11 @@
 ---
 name: scia-frame-model
-description: Turns building drawings, hand sketches, Revit/CAD screenshots or a coursework brief of a grid-based frame (concrete or steel columns, beams, slabs, atrium voids, sloped roofs, cantilevers, walls) into a SCIA Engineer model through one YAML parameter file and a SAF xlsx, with checks, PNG previews and batch runs for many variants or many students. Use for structural coursework (课设, 课程设计, 毕业设计), commercial or office frames, "build this building in SCIA", 框架结构建模, 批量建模, 轴网建模, 学生作业建模, several similar models, or any request to model a regular grid building in SCIA, Dlubal, SOFiSTiK or another SAF-capable program.
+description: Turns building drawings, hand sketches, Revit/CAD screenshots or a coursework brief of a grid-based frame (concrete or steel columns, beams, slabs, atrium voids, sloped roofs, cantilevers, walls) into a SCIA Engineer model through one YAML parameter file and a SAF xlsx, with checks, PNG previews and batch runs for many variants or many students. Use for structural coursework (课设, 课程设计, 毕业设计), commercial or office frames, "build this building in SCIA", 框架结构建模, 批量建模, 轴网建模, 学生作业建模, several similar models, structural analysis with stress/displacement contours (受力分析, 云图), or any request to model a regular grid building in SCIA, Dlubal, SOFiSTiK or another SAF-capable program.
 license: MIT
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Output is SAF 2.0.0 for SCIA Engineer 21.1 and later, or SAF 1.0.5 with --saf-version 1.0.5 for SCIA 19.1 to 21.0.
 metadata:
   author: "1837620622"
-  version: "1.3.0"
+  version: "1.4.0"
   saf-version: "2.0.0"
 ---
 
@@ -41,7 +41,10 @@ SAF with `saf_writer.py` directly. This skill is for grid buildings, alone or in
    directly over the original CAD plan coordinates.
 4. **Open in SCIA** (Windows): File > Open from > SAF model, then Check structure data, Connect
    members/nodes, mesh, calculate. Steps and screenshots: references/coursework-workflow.md.
-5. **Deliver** the xlsx (+ .esa if finished in SCIA), the preview, and the TODO list.
+5. **Results pictures** (when the job includes analysis, 受力分析/云图): `python scripts/saf_results.py plan out/<name>_saf.xlsx`,
+   take the listed pictures in SCIA, fill `results.yaml` from SCIA, `saf_results.py check`. Settings and version notes:
+   the scia-engineer skill (its results-contours reference).
+6. **Deliver** the xlsx (+ .esa if finished in SCIA), the preview, and the TODO list.
 
 ## Many models (a class, variants)
 
@@ -84,6 +87,7 @@ takes seconds, so quote and plan by drawings, not by files.
 | scripts/saf_preview.py | PNG preview of any SAF xlsx |
 | scripts/saf_report.py | take-off and total load per load case (hand check of reactions) |
 | scripts/saf_to_dxf.py | 3D DXF of the model to overlay on the drawings in CAD |
+| scripts/saf_results.py | result pictures to take in SCIA (contours) and a check of the SCIA values |
 | scripts/saf_diff.py | differences between two SAF files (variants, students' models) |
 
 All scripts print `--help`. Errors name the YAML key to fix.
