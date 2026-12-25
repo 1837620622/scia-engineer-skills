@@ -226,5 +226,5 @@ scia-engineer-skills/
 
 [非商业学习许可](LICENSE)：仅限个人学习、教学和学术研究免费使用。禁止任何商业使用，禁止出售、转售（包括代做课设、
 代建模等付费服务，以及在闲鱼、淘宝等任何平台上架），禁止再分发或重新上传。商业授权或购买版权请发邮件至
-2040168455@qq.com。协议以英文文本为准，附中文译本。第三方部分保留其原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+chuankangkk1@gmail.com。协议以英文文本为准，附中文译本。第三方部分保留其原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 v1.4.1 及以前的版本以 MIT 发布，2026-12-11 之前获得的副本仍按 MIT。

@@ -263,5 +263,5 @@ Copyright (c) 2026 [1837620622](https://github.com/1837620622). All rights reser
 [Non-Commercial Learning License](LICENSE): free for personal study, teaching and academic research only.
 No commercial use, no selling or reselling (including paid coursework or modelling services and listings on
 Xianyu, Taobao or any marketplace), no redistribution or re-upload. Commercial licence or copyright purchase:
-2040168455@qq.com. Third-party parts keep their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+chuankangkk1@gmail.com. Third-party parts keep their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Versions up to v1.4.1 were published under MIT; copies obtained before 2026-12-11 keep those terms.
