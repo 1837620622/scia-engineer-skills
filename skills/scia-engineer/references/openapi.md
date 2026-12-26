@@ -15,7 +15,7 @@ calculate and read results. Official examples (MIT): github.com/scia-garage/open
 ## Flow (scripts/scia_openapi_demo.py)
 ADM model -> materials -> parametric cross-section (UnitsNet lengths) -> StructuralPointConnection ->
 StructuralCurveMember -> StructuralPointSupport with Constraint (Rigid/Free) -> load group -> load cases
--> StructuralCurveAction -> StructuralLoadCombination (ULS, linear) -> ValidateModel -> kill stray SCIA processes -> Environment.RunSCIAEngineer
+-> StructuralCurveAction -> StructuralLoadCombination (ULS, linear) -> ValidateModel -> check that no SCIA process is running and create an isolated demo directory -> Environment.RunSCIAEngineer
 -> PrepareBasicEmptyFile -> OpenProject -> CreateAdmObject for every element ->
 RefreshModel_ToSCIAEngineer -> RunCalculation -> InitializeResultsAPI -> ResultKey (load case, beam,
 eFemBeamInnerForces / eFemBeamDeformation) -> LoadResult -> CSV. Same calls, names and order as the official notebook
@@ -29,7 +29,11 @@ OpenAPI gives numbers, not SCIA's contour pictures. Pictures for a report come f
 them as SCIA output.
 
 ## Limits and cautions
-- Windows only; one SCIA instance; close SCIA started by hand first.
+- Windows only; one SCIA instance. Save your work and close SCIA normally first. The demo refuses
+  to run if a SCIA process is already present; it never kills an existing session.
+- The demo uses a unique temporary subdirectory when the configured Temp directory exists, or a
+  unique OS temporary directory otherwise. It never clears the shared SCIA Temp directory. The
+  demo directory is retained for inspection; remove it manually only after SCIA has exited.
 - OpenAPI cannot attach to a SCIA window the user opened by hand.
 - Licence: OpenAPI use on student licences is not confirmed; test before relying on it.
 - For a big model, build geometry by SAF and use the API only for calculation and results.

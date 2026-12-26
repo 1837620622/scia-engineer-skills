@@ -536,6 +536,133 @@ def test_saf_results_plan_and_check():
         assert (FRM / "saf_results.py").read_text(encoding="utf-8") == (ENG / "saf_results.py").read_text(encoding="utf-8")
 
 
+def test_openapi_existing_session_is_not_touched():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    import scia_openapi_demo as demo
+
+    # Mock Windows process enumeration; no native program is launched.
+    active = Mock()
+    active.info = {"pid": 124, "name": "SCIAEngineer.EXE"}
+    unrelated = Mock()
+    unrelated.info = {"pid": 456, "name": "other.exe"}
+    fake_psutil = SimpleNamespace(process_iter=Mock(return_value=[unrelated, active]))
+    with tempfile.TemporaryDirectory() as t:
+        base = Path(t)
+        sentinel = base / "existing-project.tmp"
+        sentinel.write_bytes(b"keep")
+        with patch.dict(sys.modules, {"psutil": fake_psutil}), \
+                patch.object(demo, "os", SimpleNamespace(name="nt")), \
+                patch.object(demo, "resolve_version") as resolve, \
+                patch.object(demo, "new_demo_directory") as make_dir:
+            try:
+                demo.run("24.0", 6000, -10, base / "out", False)
+            except SystemExit as e:
+                assert "SCIA is already running" in str(e) and "PID 124" in str(e), e
+            else:
+                raise AssertionError("existing SCIA session must block the demo")
+            resolve.assert_not_called()
+            make_dir.assert_not_called()
+        active.kill.assert_not_called()
+        unrelated.kill.assert_not_called()
+        assert sentinel.read_bytes() == b"keep"
+        assert list(base.iterdir()) == [sentinel]
+
+
+def test_openapi_rechecks_after_model_preparation():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    import scia_openapi_demo as demo
+
+    active = Mock()
+    active.info = {"pid": 99, "name": "esa.exe"}
+    fake_psutil = SimpleNamespace(process_iter=Mock(side_effect=[[], [active]]))
+    with tempfile.TemporaryDirectory() as t:
+        base = Path(t)
+        with patch.dict(sys.modules, {"psutil": fake_psutil}), \
+                patch.object(demo, "os", SimpleNamespace(name="nt")), \
+                patch.object(demo, "resolve_version", return_value="24.0"), \
+                patch.object(demo, "scia_paths", return_value=(base, base, base)), \
+                patch.object(demo, "add_references"), patch.object(demo, "build_model"), \
+                patch.object(demo, "new_demo_directory") as make_dir:
+            try:
+                demo.run("24.0", 6000, -10, base / "out", False)
+            except SystemExit as e:
+                assert "PID 99" in str(e)
+            else:
+                raise AssertionError("new SCIA session must block the demo")
+            make_dir.assert_not_called()
+        active.kill.assert_not_called()
+        assert not list(base.iterdir())
+
+
+def test_openapi_failed_start_disposes_without_opening_project():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    import scia_openapi_demo as demo
+
+    fake_psutil = SimpleNamespace(process_iter=Mock(return_value=[]))
+    env = Mock()
+    env.RunSCIAEngineer.return_value = False
+    factory = Mock(return_value=env)
+    factory.GuiMode = SimpleNamespace(ShowWindowShow=1, ShowWindowHide=0)
+    getter = Mock()
+    utils = SimpleNamespace(SciaFileGetter=getter)
+    results = SimpleNamespace()
+    api = SimpleNamespace(Environment=factory, SaveMode=Mock(), ApiGuid=Mock(), Utils=utils, Results=results)
+    modules = {
+        "psutil": fake_psutil,
+        "SCIA": SimpleNamespace(OpenAPI=api),
+        "SCIA.OpenAPI": api,
+        "SCIA.OpenAPI.Utils": utils,
+        "SCIA.OpenAPI.Results": results,
+        "SciaTools.Kernel.ModelExchangerExtension.Models.Exchange": SimpleNamespace(AdmChangeStatus=Mock()),
+        "Results64Enums": SimpleNamespace(),
+    }
+    with tempfile.TemporaryDirectory() as t:
+        base = Path(t)
+        sentinel = base / "existing.tmp"
+        sentinel.write_bytes(b"keep")
+        with patch.dict(sys.modules, modules), patch.object(demo, "os", SimpleNamespace(name="nt")), \
+                patch.object(demo, "resolve_version", return_value="24.0"), \
+                patch.object(demo, "scia_paths", return_value=(base, base, base)), \
+                patch.object(demo, "add_references"), patch.object(demo, "build_model"):
+            assert demo.run("24.0", 6000, -10, base / "out", False) == 1
+        env.Dispose.assert_called_once()
+        env.OpenProject.assert_not_called()
+        getter.assert_not_called()
+        working = Path(factory.call_args.args[1])
+        assert working.is_dir() and working.parent == base and not list(working.iterdir())
+        assert sentinel.read_bytes() == b"keep"
+
+
+def test_openapi_temp_isolation_and_inventory():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    import scia_openapi_demo as demo
+
+    fake_psutil = SimpleNamespace(process_iter=Mock(return_value=[]))
+    with patch.dict(sys.modules, {"psutil": fake_psutil}):
+        demo.require_scia_idle()
+    with tempfile.TemporaryDirectory() as t:
+        base = Path(t)
+        sentinel = base / "keep.tmp"
+        sentinel.write_text("keep", encoding="utf-8")
+        first = demo.new_demo_directory(base)
+        second = demo.new_demo_directory(base)
+        assert first != second and first.parent == second.parent == base
+        assert not list(first.iterdir()) and not list(second.iterdir())
+        assert sentinel.read_text(encoding="utf-8") == "keep"
+    with patch.object(sys, "argv", ["scia_openapi_demo.py", "--list-versions"]), \
+            patch.object(demo, "os", SimpleNamespace(name="nt")), \
+            patch.object(demo, "installed_versions", return_value=["24.0"]), \
+            patch.object(demo, "require_scia_idle") as guard, \
+            patch.object(demo, "new_demo_directory") as create:
+        assert demo.main() == 0
+        guard.assert_not_called()
+        create.assert_not_called()
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:
