@@ -25,9 +25,8 @@ from __future__ import annotations
 import argparse
 import csv
 import os
-import shutil
 import sys
-import time
+import tempfile
 from pathlib import Path
 
 CHILD_PROCESSES = ("esastartupscreen.exe", "esa.exe", "sciaengineer.exe",
@@ -202,26 +201,40 @@ def build_model(span_mm: float, load_kn_m: float):
     return model
 
 
-def kill_scia() -> None:
+def require_scia_idle() -> None:
+    """Do not attach to, terminate, or alter an existing SCIA session."""
     import psutil
+    running = []
     for proc in psutil.process_iter(["pid", "name"]):
-        if (proc.info["name"] or "").lower() in CHILD_PROCESSES:
-            proc.kill()
-            time.sleep(5)
+        name = proc.info.get("name") or ""
+        if name.casefold() in CHILD_PROCESSES:
+            running.append(f"{name} (PID {proc.info['pid']})")
+    if running:
+        raise SystemExit(
+            "SCIA is already running: " + ", ".join(running)
+            + ". Save your work and close SCIA normally before running this demo."
+        )
+
+
+def new_demo_directory(configured_temp: Path) -> Path:
+    """Create a unique working directory; never delete existing SCIA files."""
+    # If the configured parent is absent, use the OS temporary directory.
+    parent = configured_temp if configured_temp.is_dir() else None
+    return Path(tempfile.mkdtemp(prefix="scia-openapi-", dir=parent))
 
 
 def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
     if os.name != "nt":
         print("SCIA Engineer OpenAPI runs on Windows only. Use saf_writer.py on other systems.")
         return 2
+    require_scia_idle()
     version = resolve_version(version)
     print(f"SCIA Engineer registry key {version}")
-    install, temp, openapi = scia_paths(version)
+    install, configured_temp, openapi = scia_paths(version)
     add_references(install, openapi)
     model = build_model(span, load)
-    kill_scia()
-    if temp.exists():
-        shutil.rmtree(temp, ignore_errors=True)
+    # Recheck before launch in case SCIA opened during model preparation.
+    require_scia_idle()
 
     from SCIA.OpenAPI import Environment as SciaEnvironment
     from SCIA.OpenAPI import SaveMode
@@ -231,11 +244,15 @@ def run(version: str, span: float, load: float, out: Path, show: bool) -> int:
     from SciaTools.Kernel.ModelExchangerExtension.Models.Exchange import AdmChangeStatus
     import Results64Enums as RE
 
+    temp = new_demo_directory(configured_temp)
+    print(f"Demo working directory (retained for inspection): {temp}")
     env = SciaEnvironment(str(install), str(temp), "1.0.0.0")
     gui = SciaEnvironment.GuiMode
     mode = gui.ShowWindowShow if show else getattr(gui, "ShowWindowHide", gui.ShowWindowShow)
-    env.RunSCIAEngineer(mode)
     try:
+        if not env.RunSCIAEngineer(mode):
+            print("SCIA failed to start; no project was opened.")
+            return 1
         template = SciaUtils.SciaFileGetter().PrepareBasicEmptyFile(str(temp))
         proj = env.OpenProject(str(template))
         for el in model:
