@@ -715,7 +715,7 @@ def test_openapi_temp_isolation_and_inventory():
         create.assert_not_called()
 
 
-def test_preview_cjk_font_fallback():
+def test_preview_cjk_font_fallback_and_4k_label_size():
     import contextlib
     import io
     import warnings
@@ -727,6 +727,8 @@ def test_preview_cjk_font_fallback():
         assert name in saf_preview.CJK_FONT_CANDIDATES, name
     families = saf_preview.matplotlib.rcParams["font.sans-serif"]
     assert families[-1] == "DejaVu Sans" and all(f in families for f in saf_preview.CJK_FONTS)
+    assert saf_preview.uhd_label_fontsize() == 8.1  # 27 px at 3840 px wide, 240 dpi
+    assert saf_preview.uhd_label_fontsize(240, 7680) == 16.2  # scales with the canvas width
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         m = SafModel("中文测试模型")
@@ -739,17 +741,149 @@ def test_preview_cjk_font_fallback():
         out = t / "cn.png"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            code = saf_preview.main([str(p), "-o", str(out), "--labels"])
+            code = saf_preview.main([str(p), "-o", str(out), "--labels", "--4k"])
         assert code == 0 and out.is_file(), buf.getvalue()
+        hdr = out.read_bytes()[:24]
+        assert (int.from_bytes(hdr[16:20], "big"), int.from_bytes(hdr[20:24], "big")) == (3840, 2160)
         if not saf_preview.CJK_FONTS:
             print("skipping CJK glyph render check: matplotlib found no Chinese font on this machine")
             return
         assert families[0] in saf_preview.CJK_FONTS, families
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            saf_preview.draw(p, out, labels=True)
+            saf_preview.draw(p, out, labels=True, dpi=240, uhd=True)
         missing = [str(w.message) for w in caught if "missing from font" in str(w.message)]
         assert not missing, missing
+
+
+def test_preview_layout_scale_colours_and_views():
+    import contextlib
+    import hashlib
+    import io
+    from PIL import Image, ImageChops
+    import saf_preview
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        m = SafModel("绘图质量检查")
+        m.add_material("C30", "Concrete", "C30/37")
+        m.add_rect_section("C500", "C30", 500, 500)
+        m.add_storey("Base", 0.0)
+        m.add_storey("Top", 4.5)
+        xs, ys, h = (0.0, 6.0, 12.0), (0.0, 6.0), 4.5
+        for x in xs:
+            for y in ys:
+                m.add_point_support((x, y, 0), "Fixed")
+                m.add_member((x, y, 0), (x, y, h), "C500", "Column", name=f"ZK-{int(x)}-{int(y)}")
+        for y in ys:
+            for i, (x1, x2) in enumerate(zip(xs, xs[1:])):
+                m.add_member((x1, y, h), (x2, y, h), "C500", "Beam", name=f"XL-{int(y)}-{i}")
+        for x in xs:
+            m.add_member((x, 0, h), (x, 6, h), "C500", "Beam", name=f"XLY-{int(x)}")
+        s = m.add_surface([(0, 0, h), (12, 0, h), (12, 6, h), (0, 6, h)], "C30", 200, name="S1")
+        m.add_opening(s, [(1, 1, h), (3, 1, h), (3, 3, h), (1, 3, h)], name="O1")
+        p = m.save(t / "model.xlsx")
+
+        # plan: equal scale on both axes, axes box hugs the 12 x 6 m geometry with a 6 % margin, no stretched canvas
+        fig = saf_preview.build_figure(p, view="plan")
+        fig.canvas.draw()
+        ax = fig.axes[0]
+        assert ax.get_aspect() == 1.0
+        x0, x1 = ax.get_xlim()
+        y0, y1 = ax.get_ylim()
+        assert abs((x1 - x0) - 12.0 * 1.12) < 1e-6 and abs((y1 - y0) - (6.0 + 0.72 * 2)) < 1e-6, (x0, x1, y0, y1)
+        plan_px_per_m = ax.bbox.width / (x1 - x0)
+        assert abs(plan_px_per_m - ax.bbox.height / (y1 - y0)) < 1e-6
+        saf_preview.plt.close(fig)
+
+        # elevation: two panels, equal scale, the same pixels per metre as the plan (switching view keeps the scale)
+        fig = saf_preview.build_figure(p, labels=True, view="elevation")
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        assert len(fig.axes) == 2
+        for a in fig.axes:
+            assert a.get_aspect() == 1.0
+            u0, u1 = a.get_xlim()
+            v0, v1 = a.get_ylim()
+            assert abs(a.bbox.width / (u1 - u0) - plan_px_per_m) < 1e-6
+            assert abs(a.bbox.height / (v1 - v0) - plan_px_per_m) < 1e-6
+        # coincident projected members lose their duplicate labels; the remaining labels stay inside and never overlap
+        assert len(fig._saf_dropped_labels) >= 6, fig._saf_dropped_labels
+        visible = [tx for a in fig.axes for tx in a.texts if tx.get_visible()]
+        assert visible
+        boxes = [saf_preview._label_box(tx, renderer) for tx in visible]
+        W, H = fig.bbox.x1, fig.bbox.y1
+        for bx0, by0, bx1, by1 in boxes:
+            assert bx0 >= 0 and by0 >= 0 and bx1 <= W and by1 <= H, (bx0, by0, bx1, by1, W, H)
+        for i in range(len(boxes)):
+            for j in range(i + 1, len(boxes)):
+                a0, b0, a1, b1 = boxes[i]
+                c0, d0, c1, d1 = boxes[j]
+                assert a1 < c0 or c1 < a0 or b1 < d0 or d1 < b0, (visible[i].get_text(), visible[j].get_text())
+        saf_preview.plt.close(fig)
+
+        # sheet: orthographic 3D box keeps the X:Y:Z proportions, plan equal scale, labels inside and apart
+        fig = saf_preview.build_figure(p, labels=True, view="sheet")
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        ax3d, axpl = fig.axes[0], fig.axes[1]
+        assert ax3d.elev == 30 and ax3d.azim == -60
+        bx, by, bz = ax3d.get_box_aspect()
+        assert abs(bx / by - (12.0 + 1.2) / (6.0 + 1.2)) < 1e-6 and abs(bz / by - 5.7 / (6.0 + 1.2)) < 1e-6, (bx, by, bz)
+        assert axpl.get_aspect() == 1.0
+        u0, u1 = axpl.get_xlim()
+        v0, v1 = axpl.get_ylim()
+        assert abs(axpl.bbox.width / (u1 - u0) - axpl.bbox.height / (v1 - v0)) < 1e-6
+        visible = [tx for a in fig.axes for tx in a.texts if tx.get_visible()]
+        assert len(visible) >= 13
+        boxes = [saf_preview._label_box(tx, renderer) for tx in visible]
+        W, H = fig.bbox.x1, fig.bbox.y1
+        for bx0, by0, bx1, by1 in boxes:
+            assert bx0 >= 0 and by0 >= 0 and bx1 <= W and by1 <= H
+        for i in range(len(boxes)):
+            for j in range(i + 1, len(boxes)):
+                a0, b0, a1, b1 = boxes[i]
+                c0, d0, c1, d1 = boxes[j]
+                assert a1 < c0 or c1 < a0 or b1 < d0 or d1 < b0, (visible[i].get_text(), visible[j].get_text())
+        saf_preview.plt.close(fig)
+
+        # colours: one fixed colour-blind safe palette, line style and hatch so types also differ in black and white
+        assert saf_preview.COLORS == {"Column": "#D55E00", "Beam": "#0072B2"}
+        assert saf_preview.LINESTYLES["Column"] != saf_preview.LINESTYLES["Beam"]
+        assert saf_preview.SURFACE_HATCH and saf_preview.OPENING_HATCH
+        assert saf_preview.SURFACE_HATCH != saf_preview.OPENING_HATCH
+
+        def luminance(hex_colour):
+            r, g, b = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        assert abs(luminance(saf_preview.COLORS["Column"]) - luminance(saf_preview.COLORS["Beam"])) > 0.06
+        assert abs(luminance(saf_preview.SURFACE_FILL) - luminance(saf_preview.OPENING_FILL)) > 0.2
+        fig = saf_preview.build_figure(p, view="iso")
+        styles = {ln.get_color(): ln.get_linestyle() for ln in fig.axes[0].lines}
+        assert styles[saf_preview.COLORS["Column"]] == saf_preview.LINESTYLES["Column"]
+        assert styles[saf_preview.COLORS["Beam"]] == saf_preview.LINESTYLES["Beam"]
+        saf_preview.plt.close(fig)
+        a, b = t / "a.png", t / "b.png"
+        saf_preview.draw(p, a, dpi=110)
+        saf_preview.draw(p, b, dpi=110)
+        assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest()
+
+        # views as explicit CLI parameters; --4k belongs to the sheet only
+        for view in ("sheet", "iso", "plan", "elevation"):
+            out = t / ("v_" + view + ".png")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                assert saf_preview.main([str(p), "-o", str(out), "--view", view]) == 0, buf.getvalue()
+            assert out.is_file()
+            if view in ("plan", "elevation"):
+                im = Image.open(out).convert("RGB")
+                bx = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
+                w, h = im.size
+                assert bx[0] / w < 0.03 and bx[1] / h < 0.05 and (w - bx[2]) / w < 0.03 and (h - bx[3]) / h < 0.05, (view, bx, im.size)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            assert saf_preview.main([str(p), "-o", str(t / "bad.png"), "--4k", "--view", "plan"]) == 2
 
 
 def test_check_and_report_label_gross_and_net_slab_area():

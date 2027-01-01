@@ -5,7 +5,7 @@ license: LicenseRef-Non-Commercial (see LICENSE)
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.5.2"
+  version: "1.5.3"
   saf-version: "2.0.0"
 ---
 
@@ -86,7 +86,7 @@ client runs 24, finish and save the .esa in 24; a SAF opens in all three.
 
 ```
 python scripts/saf_check.py model_saf.xlsx          # errors -> exit 1, warnings, quantities
-python scripts/saf_preview.py model_saf.xlsx        # PNG: 3D view + one plan per storey
+python scripts/saf_preview.py model_saf.xlsx        # PNG: 3D view + one plan per storey (--labels, --4k, --view plan|elevation|iso)
 python scripts/saf_report.py model_saf.xlsx         # take-off (m, m2, m3, t) + total load per load case
 python scripts/saf_to_dxf.py model_saf.xlsx         # 3D DXF to overlay on the client's CAD plans
 python scripts/saf_diff.py a_saf.xlsx b_saf.xlsx    # what differs between two models (variants, students)
@@ -101,7 +101,16 @@ polygons before openings) and net (openings subtracted), and reports
 `openings_area_m2_by_thickness_mm`; `saf_report.py` uses the net area for volume, mass, self weight
 and surface loads and lists both columns. `saf_preview.py` resolves a Chinese-capable font through
 matplotlib (Windows, macOS and Linux names, including Noto Sans CJK regional files); with nothing
-installed it says so and CJK labels can show as boxes. On macOS/Linux this is the only check before the file reaches a
+installed it says so and CJK labels can show as boxes. `--view sheet|iso|plan|elevation` picks the
+3D + plans sheet (default; `--4k` writes the 3840x2160 version), the isometric view alone, the storey
+plans alone or the X-Z / Y-Z elevations. Plans and elevations are drawn at true geometry with an equal
+scale on both axes and share one fixed metres-per-inch, so switching view does not change the scale;
+the 3D view is orthographic with the X:Y:Z box proportions of the model. The palette is Okabe-Ito
+colour-blind safe and fixed per member type, with solid/dashed lines and /// and xxx hatches so
+columns, beams, slabs and openings still differ in black and white, and the same model gives identical
+PNGs every time. `--labels` writes member names (3D and elevation) and leaves out a name that would
+overlap an earlier one or leave the canvas (the count is printed); on the 4K sheet the label size
+scales with the canvas (27 px, 8.1 pt at 3840 px). On macOS/Linux this is the only check before the file reaches a
 Windows PC with SCIA; the free online SAF viewer of SCIA AutoConverter is a second check.
 After calculating in SCIA, the sum of vertical reactions per load case must equal minus the totals
 `saf_report.py` prints; a big difference means a load on the wrong element or a missing one.

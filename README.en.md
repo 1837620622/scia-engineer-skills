@@ -7,7 +7,7 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.5.2-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.3-informational)](CHANGELOG.md)
 [![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -75,8 +75,9 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 
 # 2. check any SAF file (your own, or exported from SCIA / Revit / AutoConverter)
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
-# 4K delivery overview (3840x2160, 3D on the left, storey plans on the right)
+# 4K delivery overview (3840x2160, 3D on the left, storey plans on the right; --labels scales with the canvas)
 python skills/scia-engineer/scripts/saf_preview.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --4k
+# other views: --view plan (storey plans) | elevation (X-Z and Y-Z elevations) | iso (isometric); true geometry at one fixed scale
 
 # 3. take-off and total load per load case, DXF for CAD overlay (use --mm --offset X,Y to align with drawing), diff of two models
 python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx

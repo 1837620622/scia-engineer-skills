@@ -7,7 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.5.2-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.3-informational)](CHANGELOG.md)
 [![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -75,8 +75,9 @@ python skills/scia-frame-model/scripts/frame_builder.py skills/scia-frame-model/
 
 # 2. 检查任意 SAF 文件（自己写的，或 SCIA / Revit / AutoConverter 导出的）
 python skills/scia-engineer/scripts/saf_check.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx
-# 交付用 4K 总览图（3840x2160，左 3D 右各层平面）
+# 交付用 4K 总览图（3840x2160，左 3D 右各层平面；--labels 标签字号随画布缩放）
 python skills/scia-engineer/scripts/saf_preview.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx --4k
+# 指定视图：--view plan（各层平面）| elevation（X-Z / Y-Z 立面）| iso（轴测）；平面与立面按真实几何等比例、同一固定比例
 
 # 3. 工程量和每个工况总荷载，导出 DXF 套 CAD 图（可加 --mm --offset X,Y 直接对齐原图），对比两个模型
 python skills/scia-engineer/scripts/saf_report.py skills/scia-frame-model/assets/out/Example_frame_2_storeys_saf.xlsx

@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.5.3 - 2027-01-01
 - `saf_preview.py`: Chinese-capable font fallback expanded (Microsoft YaHei, SimHei, DengXian, Microsoft JhengHei,
   PingFang SC, Hiragino Sans GB, Heiti SC, STHeiti, Songti SC, Arial Unicode MS, Noto Sans CJK SC/TC/JP/KR,
   Noto Sans SC/TC/JP/KR, Noto Serif CJK SC/TC/JP/KR, Source Han Sans SC/CN/TC, Source Han Serif SC/CN, WenQuanYi
   Zen Hei, WenQuanYi Micro Hei) and every name is resolved with matplotlib `findfont` before it joins
   `font.sans-serif`. A Linux install that only registers e.g. `Noto Sans CJK KR` no longer falls back to DejaVu Sans
   and renders Chinese member names as boxes; `--labels` prints a note when no Chinese font is found
+- `saf_preview.py`: on the 4K sheet the member label size scales with the canvas width: 27 px / 8.1 pt at 3840 px
+  (`uhd_label_fontsize`) instead of the fixed 6 pt / 20 px that was hard to read in a rendered sample; the default
+  preview keeps 5 pt
 - `saf_check.py`: the 2D member area per thickness is labelled as gross and net. `surface_area_m2_by_thickness_mm`
   keeps the gross polygon area before openings (unchanged); new `surface_area_gross_m2_by_thickness_mm`,
   `surface_area_net_m2_by_thickness_mm` (openings subtracted) and `openings_area_m2_by_thickness_mm`; the printed
@@ -15,9 +18,28 @@
   `gross_area` next to the net `area` used for volume, mass, self weight and surface loads, and a summary line
   states gross minus openings = net. Matches the SAF 2.2.0 wording where an opening is a separate object with its
   own area inside a 2D member. Copies in `scia-frame-model` synced with `tools/sync_shared.py`
-- New tests: `test_preview_cjk_font_fallback` (renders a model named 框架柱-1 and asserts no `Glyph ... missing`
-  warnings) and `test_check_and_report_label_gross_and_net_slab_area` (72 m2 gross, 4 m2 opening, 68 m2 net in both
-  tools)
+- New tests: `test_preview_cjk_font_fallback_and_4k_label_size` (renders a model named 框架柱-1 and asserts no
+  `Glyph ... missing` warnings, checks 3840x2160 output and the scaled label size),
+  `test_check_and_report_label_gross_and_net_slab_area` (72 m2 gross, 4 m2 opening, 68 m2 net in both tools) and
+  `test_preview_layout_scale_colours_and_views` (equal scale and tight limits in plan and elevation, the same pixels
+  per metre in plan and elevation, 3D box proportions, non-overlapping in-canvas labels, palette and line styles,
+  byte-identical repeated exports, all `--view` values and `--4k` refusal outside the sheet)
+- `saf_preview.py` drawing quality for reports and coursework figures (default output sizes unchanged: 6 in per
+  column at 130 dpi, and 3840x2160 for `--4k`):
+  - layout: plan axes use equal aspect with `adjustable="box"` and tight limits (6 % data margin) instead of
+    padding the data limits with blank space; the 3D view is orthographic with a box proportional to the model
+    extents and 5 % margin; sheet plans take the largest cells that fit, with room for titles and axis labels, so
+    the example frame sheet (2340x780) has 1-3 % left/right margins; single plan and elevation views have under 3 %
+    white border. On a 16:9 4K sheet with a wide, low model the bottom band below the views remains (the sheet
+    size is fixed)
+  - labels: `--labels` also applies to elevations, and a name that would overlap an earlier label or leave the
+    canvas is left out (count printed; model file order, so repeated exports keep the same labels)
+  - colours: fixed Okabe-Ito palette per member type (column #D55E00 solid, beam #0072B2 dashed, slab fill
+    #56B4E9 hatch ///, opening edge #E69F00 hatch xxx, supports black triangles) so the types stay distinct in
+    black and white; the same model always gets the same colours and byte-identical PNGs
+  - views: `--view sheet|iso|plan|elevation` (default sheet; `--4k` only with sheet). Plans and elevations share
+    one fixed scale (9 in for the longest model side), are equal scale on both axes, and the 3D view is fixed at
+    elev 30 / azim -60 in orthographic projection, so changing view does not change the proportions
 
 ## 1.5.2 - 2027-01-01
 - `skills/scia-engineer/references/saf-format.md`: the RelConnectsRigidCross `1D Members` row carried a
