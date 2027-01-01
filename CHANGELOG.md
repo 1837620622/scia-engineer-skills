@@ -3,7 +3,7 @@
 ## 1.5.1 - 2027-01-01
 - Contact email unified to chuankangkk1@gmail.com in README, LICENSE and CHANGELOG; licence terms unchanged
 - `scia_openapi_demo.py`: refuses to run when a SCIA process is already open (never kills an existing
-  session) and keeps its work files in an isolated temporary directory; tests for this (commit cc055b4)
+  session) and keeps its work files in an isolated temporary directory; tests for this (commit 397b3a5)
 - `saf_check.py`: SAF 2.2.0 point supports with `Boundary condition = On beam` are checked on `Member`
   instead of `Node` (a support on a beam counts as a support of that member), and `StructuralPointSupportDef`
   (Excel truncates sheet names to 31 characters) is a known sheet. The official SAF 2.2.0 example now reads
