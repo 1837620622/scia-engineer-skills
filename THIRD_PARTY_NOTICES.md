@@ -43,3 +43,26 @@ specification stay with its owners and are not covered by this repository's LICE
 
 SAF 格式（Structural Analysis Format）由 SCIA / Nemetschek 发布，官方规范及其条款见 saf.guide。
 本仓库对其的摘要仅用于数据交换，规范本身的权利归其权利人，不属于本仓库 LICENSE 的授权范围。
+
+## Source Han Sans SC Regular
+
+`skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf` is the single bundled font file shared by
+both skills, used under the SIL Open Font License 1.1. The full license text is
+`skills/scia-engineer/assets/fonts/LICENSE.txt`; the font file is unmodified and comes from Adobe's official
+release Source Han Sans 2.005R, asset `09_SourceHanSansSC.zip`
+(<https://github.com/adobe-fonts/source-han-sans/releases/tag/2.005R>, path inside the archive
+`OTF/SimplifiedChinese/SourceHanSansSC-Regular.otf`), SHA-256
+`f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256`. Copyright statement and Reserved Font
+Name as in `LICENSE.txt`:
+
+```
+Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font
+Name 'Source'. Source is a trademark of Adobe in the United States
+and/or other countries.
+```
+
+`skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf` 是两个技能共用的唯一一份内置字体文件（SIL Open Font
+License 1.1），许可全文见同目录 `LICENSE.txt`；字体文件未作修改，来自 Adobe 官方 Source Han Sans 2.005R 发行包
+`09_SourceHanSansSC.zip`（<https://github.com/adobe-fonts/source-han-sans/releases/tag/2.005R>，包内路径
+`OTF/SimplifiedChinese/SourceHanSansSC-Regular.otf`），SHA-256
+`f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256`。
