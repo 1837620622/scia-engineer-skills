@@ -30,6 +30,10 @@
 - `.claude-plugin/marketplace.json`: added `author`, `license` and `repository`
 - `SECURITY.md`: pip-audit exemption for pillow 13.0.0 (CVE-2026-137940) recorded with its reason; to be
   removed once pillow 13.1.0 is on PyPI
+- `.github/workflows/ci.yml`: the `pip-audit` step adds `--ignore-vuln CVE-2026-137940` so the security job is
+  green; every pillow version on PyPI up to 13.0.0 is affected and there is no fixed release yet, and pillow is
+  only pulled in by the optional matplotlib preview (no script imports `PIL`). Remove the flag with the pillow
+  13.1.0 upgrade
 
 ## 1.5.0 - 2026-12-11
 - Licence changed from MIT to the Non-Commercial Learning License (all rights reserved): personal study,
