@@ -206,7 +206,7 @@ m.save("portal_saf.xlsx")
 
 - **内置字体**：两个技能共用仓库里唯一一份 **Source Han Sans SC Regular**（思源黑体简体，SIL Open Font License 1.1）：`skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf`（16,529,832 字节 ≈ 15.8 MB，SHA-256 `f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256`），同目录有许可全文 `LICENSE.txt`（4,463 字节）和来源、哈希、覆盖统计 `README.md`。来源是 Adobe 官方仓库 Release `2.005R`（2025-06-18）的资产 `09_SourceHanSansSC.zip`（官方 SHA-256 `ef7364f7ac2564be1ae9c1d74276de2653fe38b73449070398c4fc0b7e032ff1`）。插件来源是 `./`，安装脚本会把两个技能装到同一层目录，所以 `scia-frame-model` 里的同一份 `saf_preview.py` 能在同级 `scia-engineer/assets/fonts/` 找到它。
 - **默认字体**：`saf_preview.py` 导入时用 `matplotlib.font_manager.fontManager.addfont()` 登记内置字体，并把 `font.sans-serif` 的首选设为 `Source Han Sans SC`，其后保留原有系统 CJK 回退链（Windows / macOS / Linux 各类中文字体）和 `DejaVu Sans`；思源自带拉丁字形，中西文同一字体、同一基线，没装任何中文字体的机器也能正确出图。只内置 Regular 一个字重，4K 总览图标题也统一用 Regular（不再请求粗体）。
-- **实测覆盖**：GB2312 全部 **6763 / 6763** 个汉字（一级 3755、二级 3008）、ASCII 95 / 95、常用符号 `− – — ± × ÷ ≥ ≤ ° ％ ‰ · … “ ” ‘ ’ （ ） 【 】 《 》 、 。 ， ： ？！ ｜ η Ω μ` 全含；两个技能内全部内置文案（125 个不同 CJK 字符、241 个不同字符）缺字 0。
+- **实测覆盖**：GB2312 全部 **6763 / 6763** 个汉字（一级 3755、二级 3008）、ASCII 95 / 95、常用符号 `− – — ± × ÷ ≥ ≤ ° ％ ‰ · … “ ” ‘ ’ （ ） 【 】 《 》 、 。 ， ： ？！ ｜ η Ω μ` 全含；两个技能内全部内置文案（汉字、中文标点（U+3000–303F）与全角字符（U+FF00–FFEF）合计 125 个不同 CJK 字符，去重共 241 个不同字符）缺字 0。
 - **逐字符缺字报警**：保存前对画面实际会画出的标题、轴标题、刻度、图例和杆件标签逐字核对字体字符表（matplotlib `FT2Font`）；内置字体也没有的字（例如 CJK 扩展 B 的 `𠀀`）在 stderr 逐字列出（`字体缺少以下字形，这些字符无法渲染: …`），matplotlib 自身的缺字警告保留。只有内置字体和系统字体都没有中文能力且标题或 `--labels` 名称含中文时，才打印原先的 `no Chinese-capable font found` 提示。
 - **样张**：上面两张 README 预览图是在内置字体生效后用 `frame_builder.py --preview` 重新生成的 matplotlib 真实输出（2340×780 和 1560×780，130 dpi），已逐张目视检查无缺字、无重叠、无裁切。
 
