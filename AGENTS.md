@@ -17,5 +17,6 @@ If your agent does not load Agent Skills automatically, open the matching SKILL.
   builder are all mm.
 - Never invent SAF column names: they come from `assets/saf-2.0.0-headers.json`.
 - The SAF scripts are shared: edit them in `skills/scia-engineer/`, then run `python tools/sync_shared.py`.
+- The bundled Chinese font lives once in `skills/scia-engineer/assets/fonts/` (`SourceHanSansSC-Regular.otf`, SIL OFL 1.1, `LICENSE.txt`, `README.md`); `saf_preview.py` in both skills finds it there or in the sibling `scia-engineer` skill, so do not copy it into `scia-frame-model`.
 - Before committing: `python tools/validate_skills.py` and `python tests/test_skills.py` must pass.
 - Keep every assumption about a building (sizes, grades, loads) visible as a TODO in the output.

@@ -99,10 +99,15 @@ per thickness) with the drawing. `saf_check.py` prints the 2D member area both g
 polygons before openings) and net (openings subtracted), and reports
 `surface_area_gross_m2_by_thickness_mm`, `surface_area_net_m2_by_thickness_mm` and
 `openings_area_m2_by_thickness_mm`; `saf_report.py` uses the net area for volume, mass, self weight
-and surface loads and lists both columns. `saf_preview.py` resolves a Chinese-capable font through
-matplotlib (Windows, macOS and Linux names, including Noto Sans CJK regional files); with nothing
-installed it prints a note whenever the title (file name / stem) or `--labels` member names contain CJK
-text, and that text can show as boxes. `--view sheet|iso|plan|elevation` picks the
+and surface loads and lists both columns. `saf_preview.py` registers the bundled Source Han Sans SC Regular font
+(`skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf`, SIL OFL 1.1; the scia-frame-model
+copy finds it in the sibling skill) with matplotlib and puts it first in `font.sans-serif`, followed by
+the system CJK fallback chain (Windows, macOS and Linux names, including Noto Sans CJK regional files)
+and DejaVu Sans, so Chinese titles and `--labels` member names render on machines with no Chinese font
+installed. Before saving it checks every drawn character against the resolved font chain and lists
+missing ones on stderr (`字体缺少以下字形，这些字符无法渲染: …`), keeping matplotlib's own glyph
+warning; only when no Chinese-capable font (bundled or system) is available does it print the
+`no Chinese-capable font found` note. `--view sheet|iso|plan|elevation` picks the
 3D + plans sheet (default; `--4k` writes the 3840x2160 version), the isometric view alone, the storey
 plans alone or the X-Z / Y-Z elevations. Plans and elevations are drawn at true geometry with an equal
 scale on both axes and share one fixed metres-per-inch, so switching view does not change the scale;

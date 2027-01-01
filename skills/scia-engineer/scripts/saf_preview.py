@@ -49,6 +49,47 @@ CJK_FONT_CANDIDATES = (
     "Source Han Serif SC", "Source Han Serif CN", "Source Han Serif", "WenQuanYi Zen Hei", "WenQuanYi Micro Hei",
 )
 
+# Bundled font shipped with the skills (one copy in skills/scia-engineer/assets/fonts; the scia-frame-model copy
+# looks in the sibling skill). It has Latin glyphs too, so Chinese and Latin share one font and baseline on every
+# machine, including ones with no Chinese system font.
+BUNDLED_FONT_RELATIVE = Path("assets") / "fonts" / "SourceHanSansSC-Regular.otf"
+BUNDLED_FONT_SHA256 = "f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256"
+BUNDLED_FONT_FAMILY = "Source Han Sans SC"
+
+
+def bundled_font_path() -> Optional[Path]:
+    """Path of the bundled Source Han Sans SC font, or None when it is not present."""
+    here = Path(__file__).resolve().parents[1]
+    for candidate in (here / BUNDLED_FONT_RELATIVE, here.parent / "scia-engineer" / BUNDLED_FONT_RELATIVE):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def register_bundled_font() -> Optional[str]:
+    """Register the bundled font with matplotlib's font manager once; return its family name or None."""
+    path = bundled_font_path()
+    if path is None:
+        return None
+    try:
+        resolved = path.resolve()
+        known = {Path(entry.fname).resolve() for entry in font_manager.fontManager.ttflist}
+        if resolved not in known:
+            font_manager.fontManager.addfont(str(path))
+        for entry in font_manager.fontManager.ttflist:
+            try:
+                if Path(entry.fname).resolve() == resolved:
+                    return entry.name
+            except OSError:
+                continue
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return BUNDLED_FONT_FAMILY
+
+
+BUNDLED_FONT = bundled_font_path()
+BUNDLED_FAMILY = register_bundled_font()
+
 
 def detect_cjk_fonts(candidates: Tuple[str, ...] = CJK_FONT_CANDIDATES) -> List[str]:
     """Names from candidates that matplotlib can actually resolve, in the same order."""
@@ -70,13 +111,88 @@ def detect_cjk_fonts(candidates: Tuple[str, ...] = CJK_FONT_CANDIDATES) -> List[
 
 
 def _configure_fonts() -> List[str]:
-    fonts = detect_cjk_fonts()
+    detected = detect_cjk_fonts()
+    if BUNDLED_FAMILY:
+        fonts = [BUNDLED_FAMILY] + [name for name in detected if name != BUNDLED_FAMILY]
+    else:
+        fonts = detected
     matplotlib.rcParams["font.sans-serif"] = fonts + ["DejaVu Sans"]
     matplotlib.rcParams["axes.unicode_minus"] = False
     return fonts
 
 
 CJK_FONTS = _configure_fonts()
+
+_CHARMAP_CACHE: Dict[str, frozenset] = {}
+
+
+def _resolved_font_charmaps():
+    """Character sets of the fonts matplotlib resolves for the current font.sans-serif chain."""
+    import logging
+
+    from matplotlib.ft2font import FT2Font
+
+    logger = logging.getLogger("matplotlib.font_manager")
+    level = logger.level
+    logger.setLevel(logging.ERROR)  # an unresolved family only means it is skipped here
+    charmaps = []
+    try:
+        families = matplotlib.rcParams.get("font.sans-serif") or []
+        if isinstance(families, str):
+            families = [families]
+        for family in families:
+            name = str(family)
+            if name in _CHARMAP_CACHE:
+                charmaps.append((name, _CHARMAP_CACHE[name]))
+                continue
+            try:
+                path = font_manager.findfont(font_manager.FontProperties(family=name), fallback_to_default=False)
+                charmap = frozenset(FT2Font(path).get_charmap())
+            except (ValueError, OSError, RuntimeError):
+                continue
+            _CHARMAP_CACHE[name] = charmap
+            charmaps.append((name, charmap))
+    finally:
+        logger.setLevel(level)
+    return charmaps
+
+
+def drawn_text(fig) -> List[str]:
+    """Every visible text matplotlib draws on fig: titles, axis labels, tick labels, legend entries and labels."""
+    from matplotlib.text import Text
+
+    fig.canvas.draw()
+    values = []
+    for artist in fig.findobj(Text):
+        if not artist.get_visible():
+            continue
+        value = artist.get_text()
+        if value:
+            values.append(str(value))
+    return values
+
+
+def warn_missing_glyphs(fig, where: str = "预览") -> List[str]:
+    """Check every drawn character against the resolved font chain; list missing ones on stderr."""
+    charmaps = _resolved_font_charmaps()
+    missing_set = set()
+    for text in drawn_text(fig):
+        for char in text:
+            if char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F:
+                continue
+            if not any(ord(char) in charmap for _, charmap in charmaps):
+                missing_set.add(char)
+    missing = sorted(missing_set)
+    if not missing:
+        return []
+    shown = "".join(missing[:30])
+    tail = f"…（共 {len(missing)} 个）" if len(missing) > 30 else ""
+    prefix = f"{where}: " if where else ""
+    print(
+        f"{prefix}字体缺少以下字形，这些字符无法渲染: {shown}{tail}；请检查文本，或安装覆盖这些字符的中文字体",
+        file=sys.stderr,
+    )
+    return missing
 
 # Fixed colour-blind safe palette (Okabe-Ito), one colour per member type, so the same model always gets the same
 # colours. In black and white the types still tell apart: columns are solid, beams dashed, slabs hatched ///, openings
@@ -382,7 +498,7 @@ def _build_sheet(path: Path, members, surfaces, openings, supports, show_levels,
                          (bu0, bu1, bv0, bv1))
         fig.suptitle(
             f"{path.stem}   |   {len(members)} 1D members, {len(polys)} 2D members, {len(supports)} supports",
-            fontsize=13, fontweight="bold", y=0.965,
+            fontsize=13, y=0.965,
         )
         return fig
     ncols = 1 + max(1, len(show_levels))
@@ -467,6 +583,7 @@ def draw(path: Path, out: Path, labels: bool = False, dpi: int = 130, uhd: bool 
     try:
         if fig._saf_dropped_labels:
             print(f"note: {len(fig._saf_dropped_labels)} member labels left out to avoid overlap or clipping")
+        warn_missing_glyphs(fig, "预览")
         fig.savefig(out, dpi=UHD_DPI if uhd else dpi)
     finally:
         plt.close(fig)
@@ -531,8 +648,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.uhd and a.dpi != 130:
         print("note: --4k always writes 3840x2160, --dpi is ignored")
     if not CJK_FONTS and _drawn_text_has_cjk(a.file, a.labels, a.uhd, a.view):
-        print("note: no Chinese-capable font found; Chinese text in titles or labels may render as boxes",
-              file=sys.stderr)
+        print("note: no Chinese-capable font found (bundled Source Han Sans SC not available); "
+              "Chinese text in titles or labels may render as boxes", file=sys.stderr)
     out = a.out or a.file.with_name(a.file.stem + "_preview.png")
     print(f"written {draw(a.file, out, a.labels, dpi=a.dpi, uhd=a.uhd, view=a.view)}")
     return 0

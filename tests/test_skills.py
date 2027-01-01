@@ -981,6 +981,151 @@ def test_preview_warns_missing_cjk_font_for_chinese_title_or_labels():
             saf_preview.CJK_FONTS = saved
 
 
+def test_bundled_font_assets_and_coverage():
+    import hashlib
+
+    from matplotlib.ft2font import FT2Font
+
+    font_dir = ROOT / "skills" / "scia-engineer" / "assets" / "fonts"
+    font_file = font_dir / "SourceHanSansSC-Regular.otf"
+    copies = [p for p in ROOT.rglob("SourceHanSansSC-Regular.otf") if ".git" not in p.parts and "tests" not in p.parts]
+    assert copies == [font_file], copies
+    assert font_file.stat().st_size == 16_529_832
+    assert hashlib.sha256(font_file.read_bytes()).hexdigest() == (
+        "f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256"
+    )
+    licence = (font_dir / "LICENSE.txt").read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE Version 1.1" in licence
+    manifest = (font_dir / "README.md").read_text(encoding="utf-8")
+    assert "ef7364f7ac2564be1ae9c1d74276de2653fe38b73449070398c4fc0b7e032ff1" in manifest
+    assert "09_SourceHanSansSC.zip" in manifest and "2.005R" in manifest
+    charmap = FT2Font(str(font_file)).get_charmap()
+    hanzi = [
+        bytes([hi, lo]).decode("gb2312")
+        for hi in range(0xB0, 0xF8)
+        for lo in range(0xA1, 0xFF)
+        if bytes([hi, lo]).decode("gb2312", errors="ignore")
+    ]
+    assert len(hanzi) == 6763
+    assert [char for char in hanzi if ord(char) not in charmap] == []
+    assert [chr(code) for code in range(32, 127) if code not in charmap] == []
+    assert [ch for ch in "−–—±×÷≥≤°％‰·…“”‘’（）【】《》、。，：？！｜ηΩμ" if ord(ch) not in charmap] == []
+    missing = set()
+    for path in (ROOT / "skills").rglob("*"):
+        if not path.is_file() or path.suffix.lower() in {".otf", ".ttf", ".ttc", ".png", ".pyc", ".xlsx"}:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for char in text:
+            if char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F:
+                continue
+            if ord(char) not in charmap:
+                missing.add(char)
+    assert missing == set(), "".join(sorted(missing))
+
+
+def test_preview_uses_bundled_font_by_default():
+    import saf_preview
+
+    assert saf_preview.BUNDLED_FONT and saf_preview.BUNDLED_FONT.is_file()
+    assert saf_preview.BUNDLED_FAMILY == "Source Han Sans SC"
+    assert saf_preview.CJK_FONTS[0] == "Source Han Sans SC"
+    assert saf_preview.matplotlib.rcParams["font.sans-serif"][0] == "Source Han Sans SC"
+    assert saf_preview.matplotlib.rcParams["axes.unicode_minus"] is False
+
+
+def test_preview_renders_chinese_4k_without_system_cjk_fonts():
+    import os
+
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        m = SafModel("中文测试模型")
+        m.add_material("混凝土", "Concrete", "C30/37")
+        m.add_rect_section("框架柱-500", "混凝土", 500, 500)
+        m.add_storey("首层", 0.0)
+        m.add_member((0, 0, 0), (0, 0, 3.6), "框架柱-500", "Column", name="框架柱-1")
+        m.add_member((0, 0, 3.6), (6, 0, 3.6), "框架柱-500", "Beam", name="框架梁-1")
+        p = m.save(t / "中文测试模型.xlsx")
+        out = t / "out.png"
+        mplconfig = t / "mplconfig"
+        mplconfig.mkdir()
+        code = (
+            "import json, sys\n"
+            "from matplotlib import font_manager\n"
+            "from matplotlib.ft2font import FT2Font\n"
+            "kept = []\n"
+            "for entry in font_manager.fontManager.ttflist:\n"
+            "    try:\n"
+            "        cmap = FT2Font(entry.fname).get_charmap()\n"
+            "    except (OSError, RuntimeError):\n"
+            "        continue\n"
+            "    if ord('中') in cmap:\n"
+            "        continue\n"
+            "    kept.append(entry)\n"
+            "font_manager.fontManager.ttflist = kept\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import saf_preview\n"
+            "print(json.dumps({'cj': saf_preview.CJK_FONTS,\n"
+            "                  'sans': saf_preview.matplotlib.rcParams['font.sans-serif']}, ensure_ascii=False))\n"
+            "sys.exit(saf_preview.main([sys.argv[2], '-o', sys.argv[3], '--labels', '--4k']))\n"
+        )
+        env = dict(
+            os.environ,
+            MPLCONFIGDIR=str(mplconfig),
+            PYTHONUTF8="1",
+            PYTHONIOENCODING="utf-8",
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code, str(ENG), str(p), str(out)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=120,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "Source Han Sans SC" in done.stdout, done.stdout
+        assert "missing from font" not in done.stderr, done.stderr
+        assert "缺少以下字形" not in done.stderr, done.stderr
+        assert "no Chinese-capable font found" not in done.stderr, done.stderr
+        assert out.is_file()
+        with Image.open(out) as image:
+            assert image.size == (3840, 2160)
+
+
+def test_preview_warns_missing_rare_glyph_and_keeps_matplotlib_warning():
+    import contextlib
+    import io
+    import warnings
+
+    import saf_preview
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        rare = "\U00020000"  # CJK Extension B: not in the bundled Source Han Sans SC
+        m = SafModel("t")
+        m.add_material("C30", "Concrete", "C30/37")
+        m.add_rect_section("C500", "C30", 500, 500)
+        m.add_storey("Base", 0.0)
+        m.add_member((0, 0, 0), (0, 0, 3.0), "C500", "Column", name="库存" + rare)
+        p = m.save(t / "rare.xlsx")
+        err = io.StringIO()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with contextlib.redirect_stderr(err):
+                saf_preview.draw(p, t / "rare.png", labels=True, dpi=80)
+        log = err.getvalue()
+        assert "字体缺少以下字形，这些字符无法渲染" in log, log
+        assert rare in log, log
+        messages = [str(w.message) for w in caught]
+        assert any("missing from font" in msg and "131072" in msg for msg in messages), messages
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

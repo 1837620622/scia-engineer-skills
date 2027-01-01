@@ -37,7 +37,9 @@ SAF with `saf_writer.py` directly. This skill is for grid buildings, alone or in
    writes `out/<name>_saf.xlsx`, `out/<name>_saf_preview.png` and prints the check report (errors,
    warnings, member length per section, slab area per thickness). The check loop is:
    `frame_builder.py` -> `saf_check.py` with 0 errors -> look at the preview against the drawing ->
-   `saf_report.py` totals kept with the delivery. Zero errors before delivering; read each warning
+   `saf_report.py` totals kept with the delivery. The preview uses the bundled Source Han Sans SC font
+   (shared with the `scia-engineer` skill, SIL OFL 1.1), so Chinese names render even with no Chinese
+   system font installed; a character the font lacks is listed on stderr. Zero errors before delivering; read each warning
    and either fix it or explain it in the delivery. `python scripts/saf_report.py out/<name>_saf.xlsx`
    gives volumes and the total load per load case; `saf_to_dxf.py --mm --offset X,Y` gives a DXF aligned
    directly over the original CAD plan coordinates.
@@ -87,7 +89,7 @@ takes seconds, so quote and plan by drawings, not by files.
 | scripts/batch.py | many jobs, variants, summary table |
 | scripts/saf_writer.py | SAF writer library (same as in scia-engineer) |
 | scripts/saf_check.py | validate/summarise any SAF xlsx |
-| scripts/saf_preview.py | PNG preview of any SAF xlsx |
+| scripts/saf_preview.py | PNG preview of any SAF xlsx (bundled Source Han Sans SC font) |
 | scripts/saf_report.py | take-off and total load per load case (hand check of reactions) |
 | scripts/saf_to_dxf.py | 3D DXF of the model to overlay on the drawings in CAD |
 | scripts/saf_results.py | result pictures to take in SCIA (contours) and a check of the SCIA values |
