@@ -5,7 +5,7 @@ license: LicenseRef-Non-Commercial (see LICENSE)
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Output is SAF 2.0.0 for SCIA Engineer 21.1 and later, or SAF 1.0.5 with --saf-version 1.0.5 for SCIA 19.1 to 21.0.
 metadata:
   author: "1837620622"
-  version: "1.5.1"
+  version: "1.5.2"
   saf-version: "2.0.0"
 ---
 

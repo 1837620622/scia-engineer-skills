@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2 - 2027-01-01
+- `skills/scia-engineer/references/saf-format.md`: the RelConnectsRigidCross `1D Members` row carried a
+  truncated markdown link (`([StructuralCurveMember](../structural-analys`); the cell now reads
+  `yes value from (StructuralCurveMember)` as plain text, matching the official SAF 2.2.0 wording
+
 ## 1.5.1 - 2027-01-01
 - Contact email unified to chuankangkk1@gmail.com in README, LICENSE and CHANGELOG; licence terms unchanged
 - `scia_openapi_demo.py`: refuses to run when a SCIA process is already open (never kills an existing

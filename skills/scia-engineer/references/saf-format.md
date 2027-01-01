@@ -244,7 +244,7 @@ Rules that apply to every sheet
 | Column | Type | Required | Example / enum |
 |---|---|---|---|
 | Name | String | yes | RC1 |
-| 1D Members | String | yes value from ([StructuralCurveMember](../structural-analys | B1; B3 |
+| 1D Members | String | yes value from (StructuralCurveMember) | B1; B3 |
 | Type | Enum | no | Fixed Hinged Custom |
 | u1 | Enum | yes | Free Rigid Flexible Compression only Tension only Flexible compression only Flexible tension only Non linear |
 | u2 | Enum | yes | Free Rigid Flexible Compression only Tension only Flexible compression only Flexible tension only Non linear |
