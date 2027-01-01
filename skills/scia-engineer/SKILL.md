@@ -101,7 +101,8 @@ polygons before openings) and net (openings subtracted), and reports
 `openings_area_m2_by_thickness_mm`; `saf_report.py` uses the net area for volume, mass, self weight
 and surface loads and lists both columns. `saf_preview.py` resolves a Chinese-capable font through
 matplotlib (Windows, macOS and Linux names, including Noto Sans CJK regional files); with nothing
-installed it says so and CJK labels can show as boxes. `--view sheet|iso|plan|elevation` picks the
+installed it prints a note whenever the title (file name / stem) or `--labels` member names contain CJK
+text, and that text can show as boxes. `--view sheet|iso|plan|elevation` picks the
 3D + plans sheet (default; `--4k` writes the 3840x2160 version), the isometric view alone, the storey
 plans alone or the X-Z / Y-Z elevations. Plans and elevations are drawn at true geometry with an equal
 scale on both axes and share one fixed metres-per-inch, so switching view does not change the scale;

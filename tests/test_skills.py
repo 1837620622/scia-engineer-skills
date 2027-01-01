@@ -922,6 +922,65 @@ def test_check_and_report_label_gross_and_net_slab_area():
         assert "gross area 72.00 m2 minus openings 4.00 m2 = net area 68.00 m2" in md, md
 
 
+def test_preview_warns_missing_cjk_font_for_chinese_title_or_labels():
+    import contextlib
+    import io
+    import saf_preview
+
+    def run_main(args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = saf_preview.main([str(x) for x in args])
+        return code, out.getvalue() + err.getvalue()
+
+    def model(member_name):
+        m = SafModel("t")
+        m.add_material("C30", "Concrete", "C30/37")
+        m.add_rect_section("C500", "C30", 500, 500)
+        m.add_storey("Base", 0.0)
+        m.add_member((0, 0, 0), (0, 0, 3.0), "C500", "Column", name=member_name)
+        return m
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        en = model("COL-1").save(t / "model.xlsx")
+        cn_labels = model("柱-1").save(t / "labels_cn.xlsx")
+        cn_title = model("COL-1").save(t / "中文模型.xlsx")
+
+        saved = saf_preview.CJK_FONTS
+        saf_preview.CJK_FONTS = []
+        try:
+            # Chinese file name in the title, no --labels: the note still prints (previously only --labels did)
+            code, log = run_main([cn_title, "-o", t / "a.png"])
+            assert code == 0, log
+            assert "no Chinese-capable font found" in log, log
+
+            # ASCII file name, --labels with a Chinese member name: note prints
+            code, log = run_main([cn_labels, "-o", t / "b.png", "--labels"])
+            assert code == 0, log
+            assert "no Chinese-capable font found" in log, log
+
+            # Pure English model and file name: no note, with or without labels, 4K or another view
+            for extra, name in (([], "c.png"), (["--labels"], "d.png"), (["--4k"], "e.png"),
+                                (["--view", "plan"], "f.png"), (["--view", "iso"], "g.png")):
+                code, log = run_main([en, "-o", t / name, *extra])
+                assert code == 0, log
+                assert "no Chinese-capable font found" not in log, (extra, log)
+
+            # helper: title comes from the file name (stem on the 4K sheet), plan/elevation titles are fixed English
+            assert saf_preview._drawn_text_has_cjk(cn_title)
+            assert saf_preview._drawn_text_has_cjk(cn_title, uhd=True)
+            assert saf_preview._drawn_text_has_cjk(cn_title, view="iso")
+            assert not saf_preview._drawn_text_has_cjk(cn_title, view="plan")
+            assert not saf_preview._drawn_text_has_cjk(cn_title, view="elevation")
+            assert not saf_preview._drawn_text_has_cjk(cn_labels)
+            assert saf_preview._drawn_text_has_cjk(cn_labels, labels=True)
+            assert not saf_preview._drawn_text_has_cjk(en, labels=True)
+            assert saf_preview._has_cjk("框架梁") and not saf_preview._has_cjk("Beam B-1")
+        finally:
+            saf_preview.CJK_FONTS = saved
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

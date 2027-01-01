@@ -473,6 +473,41 @@ def draw(path: Path, out: Path, labels: bool = False, dpi: int = 130, uhd: bool 
     return out
 
 
+# CJK ideographs, kana, Hangul and CJK / fullwidth punctuation: text that contains any of these needs a
+# Chinese-capable font to render in the preview.
+CJK_RANGES = (
+    (0x2E80, 0x2EFF),    # CJK Radicals Supplement
+    (0x3000, 0x303F),    # CJK Symbols and Punctuation
+    (0x3040, 0x30FF),    # Hiragana and Katakana
+    (0x3400, 0x4DBF),    # CJK Unified Ideographs Extension A
+    (0x4E00, 0x9FFF),    # CJK Unified Ideographs
+    (0xAC00, 0xD7AF),    # Hangul Syllables
+    (0xF900, 0xFAFF),    # CJK Compatibility Ideographs
+    (0xFF00, 0xFFEF),    # Halfwidth and Fullwidth Forms
+    (0x20000, 0x2FA1F),  # CJK Unified Ideographs Extensions B-F and Compatibility Supplement
+)
+
+
+def _has_cjk(text: str) -> bool:
+    """True when text contains CJK ideographs, kana, Hangul or CJK / fullwidth punctuation."""
+    return any(any(lo <= ord(ch) <= hi for lo, hi in CJK_RANGES) for ch in str(text))
+
+
+def _drawn_text_has_cjk(path: Path, labels: bool = False, uhd: bool = False, view: str = "sheet") -> bool:
+    """True when the preview's title or drawn member labels contain CJK characters.
+
+    The title is the file name in the 3D view (sheet without --4k, iso) and the file stem on the 4K sheet;
+    the plan and elevation views only have fixed English titles. Labels are member names when `labels` is set.
+    """
+    texts = []
+    if view in ("sheet", "iso"):
+        texts.append(path.stem if (uhd and view == "sheet") else path.name)
+    if labels:
+        members, _, _, _, _ = load(path)
+        texts.extend(str(name) for _, _, name in members if name is not None)
+    return any(_has_cjk(text) for text in texts)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Draw a SAF xlsx model to PNG.")
     ap.add_argument("file", type=Path)
@@ -495,8 +530,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     if a.uhd and a.dpi != 130:
         print("note: --4k always writes 3840x2160, --dpi is ignored")
-    if a.labels and not CJK_FONTS:
-        print("note: no Chinese-capable font found; labels with Chinese characters may render as boxes", file=sys.stderr)
+    if not CJK_FONTS and _drawn_text_has_cjk(a.file, a.labels, a.uhd, a.view):
+        print("note: no Chinese-capable font found; Chinese text in titles or labels may render as boxes",
+              file=sys.stderr)
     out = a.out or a.file.with_name(a.file.stem + "_preview.png")
     print(f"written {draw(a.file, out, a.labels, dpi=a.dpi, uhd=a.uhd, view=a.view)}")
     return 0
