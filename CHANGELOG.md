@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.4 - 2027-01-02
+- `saf_preview.py`: the "no Chinese-capable font found" note is now printed whenever the preview title or the
+  `--labels` member names contain CJK characters and no Chinese-capable font was found (previously only when
+  `--labels` was passed, so a Chinese file name in the title gave no note). The title checks the file name in the
+  3D view (sheet without `--4k`, iso) and the file stem on the 4K sheet; plan and elevation titles are fixed
+  English. New helpers `_has_cjk` / `_drawn_text_has_cjk`; copies in `scia-frame-model` synced with
+  `tools/sync_shared.py`
+- New test: `test_preview_warns_missing_cjk_font_for_chinese_title_or_labels` (Chinese file name without
+  `--labels`, Chinese member name with `--labels`, pure English model without a note, helper cases for each view)
+- `skills/scia-engineer/SKILL.md` describes the wider note condition; version 1.5.4
+
 ## 1.5.3 - 2027-01-01
 - `saf_preview.py`: Chinese-capable font fallback expanded (Microsoft YaHei, SimHei, DengXian, Microsoft JhengHei,
   PingFang SC, Hiragino Sans GB, Heiti SC, STHeiti, Songti SC, Arial Unicode MS, Noto Sans CJK SC/TC/JP/KR,
