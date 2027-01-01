@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.1 - 2027-01-02
+- `THIRD_PARTY_NOTICES.md`: registers the bundled **Source Han Sans SC Regular** (SIL OFL 1.1) as section 5 of
+  `LICENSE` requires: path `skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf`, SHA-256
+  `f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256`, copyright statement and Reserved Font
+  Name as in `LICENSE.txt` (`Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved
+  Font Name 'Source'. Source is a trademark of Adobe in the United States and/or other countries.`), source
+  Adobe Source Han Sans 2.005R release asset `09_SourceHanSansSC.zip`, full license text in the same folder's
+  `LICENSE.txt`, font file unmodified. Existing entries are unchanged
+- Both READMEs state the counting scope of the 125 CJK characters in the Chinese fonts section: hanzi, CJK
+  punctuation (U+3000–303F) and fullwidth forms (U+FF00–FFEF) together; 241 distinct characters overall,
+  0 missing glyphs
+- Version 1.6.1
+
 ## 1.6.0 - 2027-01-02
 - Bundled **Source Han Sans SC Regular** (SIL OFL 1.1) as the single shared font file
   `skills/scia-engineer/assets/fonts/SourceHanSansSC-Regular.otf` (16,529,832 bytes, SHA-256
