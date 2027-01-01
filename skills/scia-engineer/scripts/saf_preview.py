@@ -22,10 +22,7 @@ from typing import Dict, List, Optional, Tuple
 try:
     import matplotlib
     matplotlib.use("Agg")
-    matplotlib.rcParams["font.sans-serif"] = [
-        "Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "DejaVu Sans"
-    ]
-    matplotlib.rcParams["axes.unicode_minus"] = False
+    from matplotlib import font_manager
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 except ImportError:  # pragma: no cover
@@ -33,6 +30,48 @@ except ImportError:  # pragma: no cover
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from saf_check import read_sheets, split, to_float  # noqa: E402
+
+# Sans fonts with Chinese glyphs, most preferred first: Windows, macOS, Linux (Noto CJK, Source Han, WenQuanYi).
+# A Linux install often registers only one regional Noto file (e.g. "Noto Sans CJK KR" from fonts-noto-cjk), so every
+# region name is listed and each is resolved with matplotlib's font manager before it joins the fallback list.
+CJK_FONT_CANDIDATES = (
+    "Microsoft YaHei", "SimHei", "DengXian", "PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti",
+    "Microsoft JhengHei", "Songti SC", "Arial Unicode MS",
+    "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR",
+    "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR",
+    "Source Han Sans SC", "Source Han Sans CN", "Source Han Sans TC", "Source Han Sans",
+    "Noto Serif CJK SC", "Noto Serif CJK TC", "Noto Serif CJK JP", "Noto Serif CJK KR",
+    "Source Han Serif SC", "Source Han Serif CN", "Source Han Serif", "WenQuanYi Zen Hei", "WenQuanYi Micro Hei",
+)
+
+
+def detect_cjk_fonts(candidates: Tuple[str, ...] = CJK_FONT_CANDIDATES) -> List[str]:
+    """Names from candidates that matplotlib can actually resolve, in the same order."""
+    import logging
+    logger = logging.getLogger("matplotlib.font_manager")
+    level = logger.level
+    logger.setLevel(logging.ERROR)  # a missing family raises ValueError; the log line is only noise
+    try:
+        found = []
+        for name in candidates:
+            try:
+                font_manager.findfont(font_manager.FontProperties(family=name), fallback_to_default=False)
+            except ValueError:
+                continue
+            found.append(name)
+        return found
+    finally:
+        logger.setLevel(level)
+
+
+def _configure_fonts() -> List[str]:
+    fonts = detect_cjk_fonts()
+    matplotlib.rcParams["font.sans-serif"] = fonts + ["DejaVu Sans"]
+    matplotlib.rcParams["axes.unicode_minus"] = False
+    return fonts
+
+
+CJK_FONTS = _configure_fonts()
 
 COLORS = {"Column": "#c0392b", "Beam": "#2c3e50"}
 
@@ -181,6 +220,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     if a.uhd and a.dpi != 130:
         print("note: --4k always writes 3840x2160, --dpi is ignored")
+    if a.labels and not CJK_FONTS:
+        print("note: no Chinese-capable font found; labels with Chinese characters may render as boxes", file=sys.stderr)
     out = a.out or a.file.with_name(a.file.stem + "_preview.png")
     print(f"written {draw(a.file, out, a.labels, dpi=a.dpi, uhd=a.uhd)}")
     return 0

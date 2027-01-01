@@ -95,7 +95,13 @@ python scripts/saf_results.py check model_saf.xlsx results.yaml   # SCIA values 
 ```
 Fix every error. Read every warning: floating nodes or members not connected to a support mean a
 mechanism in SCIA. Compare the preview and the quantities (member length per section, slab area
-per thickness) with the drawing. On macOS/Linux this is the only check before the file reaches a
+per thickness) with the drawing. `saf_check.py` prints the 2D member area both gross (member
+polygons before openings) and net (openings subtracted), and reports
+`surface_area_gross_m2_by_thickness_mm`, `surface_area_net_m2_by_thickness_mm` and
+`openings_area_m2_by_thickness_mm`; `saf_report.py` uses the net area for volume, mass, self weight
+and surface loads and lists both columns. `saf_preview.py` resolves a Chinese-capable font through
+matplotlib (Windows, macOS and Linux names, including Noto Sans CJK regional files); with nothing
+installed it says so and CJK labels can show as boxes. On macOS/Linux this is the only check before the file reaches a
 Windows PC with SCIA; the free online SAF viewer of SCIA AutoConverter is a second check.
 After calculating in SCIA, the sum of vertical reactions per load case must equal minus the totals
 `saf_report.py` prints; a big difference means a load on the wrong element or a missing one.

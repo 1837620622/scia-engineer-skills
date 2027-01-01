@@ -108,13 +108,18 @@ def report(path: Path) -> Dict[str, object]:
     by_thk: Dict[Tuple[str, str, float], Dict[str, float]] = {}
     for r in S.get("StructuralSurfaceMember", []):
         name = str(r["Name"])
-        A = polygon_area(pts_of(r.get("Nodes"))) - openings.get(name, 0.0)
+        gross = polygon_area(pts_of(r.get("Nodes")))
+        # SAF 2.2.0: openings are separate objects placed in a 2D member; volume, mass, self weight and surface
+        # loads use the net area (member polygon minus its openings). The gross area is kept for comparison with
+        # saf_check.py, which reports both.
+        A = gross - openings.get(name, 0.0)
         plate_area[name] = A
         t = _f(r.get("Thickness [mm]")) / 1000.0
         key = (str(r.get("Type", "Plate")), str(r.get("Material", "")), t)
-        d = by_thk.setdefault(key, {"count": 0, "area": 0.0})
+        d = by_thk.setdefault(key, {"count": 0, "area": 0.0, "gross_area": 0.0})
         d["count"] += 1
         d["area"] += A
+        d["gross_area"] += gross
     for (typ, mat, t), d in by_thk.items():
         d["volume"] = d["area"] * t
         d["mass_t"] = d["volume"] * dens.get(mat, 0) / 1000
@@ -157,10 +162,12 @@ def to_markdown(R: Dict[str, object]) -> str:
         vol = "n/a" if d["volume"] is None else f"{d['volume']:.2f}"
         mass = "n/a" if d["mass_t"] is None else f"{d['mass_t']:.2f}"
         out.append(f"| {sec} | {d['material']} | {d['count']} | {d['length']:.2f} | {vol} | {mass} |")
-    out += ["", "## 2D members per thickness", "", "| Type | Material | t [mm] | Count | Area [m2] | Volume [m3] | Mass [t] |",
-            "|---|---|---:|---:|---:|---:|---:|"]
+    out += ["", "## 2D members per thickness (net area: openings deducted)", "",
+            "| Type | Material | t [mm] | Count | Net area [m2] | Gross area [m2] | Volume [m3] | Mass [t] |",
+            "|---|---|---:|---:|---:|---:|---:|---:|"]
     for (typ, mat, t), d in sorted(R["by_thickness"].items()):
-        out.append(f"| {typ} | {mat} | {t * 1000:.0f} | {d['count']} | {d['area']:.2f} | {d['volume']:.2f} | {d['mass_t']:.2f} |")
+        out.append(f"| {typ} | {mat} | {t * 1000:.0f} | {d['count']} | {d['area']:.2f} | {d.get('gross_area', d['area']):.2f} "
+                   f"| {d['volume']:.2f} | {d['mass_t']:.2f} |")
     out += ["", "## Vertical load per load case (kN, negative = downwards)", "",
             "| Load case | Surface | Line | Point | Self weight | Total |", "|---|---:|---:|---:|---:|---:|"]
     for case, d in sorted(R["loads"].items()):
@@ -168,7 +175,12 @@ def to_markdown(R: Dict[str, object]) -> str:
         tot = d["surface"] + d["line"] + d["point"] + sw
         out.append(f"| {case} | {d['surface']:.1f} | {d['line']:.1f} | {d['point']:.1f} | {sw:.1f} | {tot:.1f} |")
     miss = R["self_weight_missing"]
-    out += ["", f"Self weight of members with a known section area: {R['self_weight_kN']:.1f} kN"
+    net_total = sum(d["area"] for d in R["by_thickness"].values())
+    gross_total = sum(d.get("gross_area", d["area"]) for d in R["by_thickness"].values())
+    out += ["", f"2D members: gross area {gross_total:.2f} m2 minus openings {gross_total - net_total:.2f} m2 "
+            f"= net area {net_total:.2f} m2. Volume, mass, self weight and surface loads use the net area; "
+            "the CSV lists the net area for 2D rows, and saf_check.py prints the same gross and net values.",
+            "", f"Self weight of members with a known section area: {R['self_weight_kN']:.1f} kN"
             + (f"; not included (no area in the file, e.g. rolled profiles): {', '.join(sorted(miss))}." if miss else "."),
             "Beams and columns are measured centre line to centre line, so volumes at joints are counted twice (a few %).",
             f"Supports: {R['supports']}. After calculating in SCIA, the sum of vertical reactions per load case "

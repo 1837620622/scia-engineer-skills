@@ -12,7 +12,8 @@ Checks
            zero-length members, edge count that does not match the node list, empty required cells
   warnings: nodes at the same position, unused nodes, members or surfaces not connected
            to any support, non-planar flat surfaces, unknown sheets
-Summary: object counts, bounding box, storeys, member length per cross-section, slab area per thickness.
+Summary: object counts, bounding box, storeys, member length per cross-section, slab area per thickness (gross
+         polygon area before openings, and net area after subtracting StructuralSurfaceMemberOpening polygons).
 
 Usage
     python saf_check.py model.xlsx
@@ -289,6 +290,8 @@ def check(path: Path) -> Dict[str, object]:
             adj[b].add(a)
 
     surf_area = defaultdict(float)
+    opening_area = defaultdict(float)
+    surf_thickness = {}
     for sheet in ("StructuralSurfaceMember", "StructuralSurfaceMemberOpening"):
         for r in S.get(sheet, []):
             nm = r.get("Name")
@@ -326,9 +329,16 @@ def check(path: Path) -> Dict[str, object]:
                     if off > 0.005:
                         warn.append(f"2D member {nm}: not planar (max {off * 1000:.0f} mm off its plane)")
                 surf_area[str(r.get("Thickness [mm]"))] += nn / 2
+                surf_thickness[nm] = str(r.get("Thickness [mm]"))
                 for a, b in zip(ns, ns[1:] + ns[:1]):
                     adj[a].add(b)
                     adj[b].add(a)
+            else:
+                # SAF 2.2.0: an opening is its own object with its own area; it cuts a hole in its 2D member, so the
+                # slab area after openings (net) is the member polygon minus the openings placed in it.
+                host = surf_thickness.get(str(r.get("2D Member")))
+                if host is not None:
+                    opening_area[host] += nn / 2
 
     for sheet in ("StructuralSurfaceMemberRegion", "StructuralCurveEdge", "StructuralCurveMemberRib"):
         for r in S.get(sheet, []):
@@ -429,6 +439,9 @@ def check(path: Path) -> Dict[str, object]:
     if xyz:
         cs = list(zip(*xyz.values()))
         bbox = [[round(min(c), 3) for c in cs], [round(max(c), 3) for c in cs]]
+    gross_area = {k: round(v, 2) for k, v in sorted(surf_area.items())}
+    openings_by_thk = {k: round(opening_area.get(k, 0.0), 2) for k in gross_area}
+    net_area = {k: round(surf_area[k] - opening_area.get(k, 0.0), 2) for k in gross_area}
     return {
         "file": str(path),
         "saf_version": (str(model.get("saf version")).strip().lstrip("Vv") if model.get("saf version") else None),
@@ -436,7 +449,10 @@ def check(path: Path) -> Dict[str, object]:
         "bounding_box_m": bbox,
         "storeys": [(r.get("Name"), r.get("Height level [m]")) for r in S.get("StructuralStorey", [])],
         "member_length_m_by_section": {str(k): round(v, 2) for k, v in sorted(seclen.items(), key=lambda kv: str(kv[0]))},
-        "surface_area_m2_by_thickness_mm": {k: round(v, 2) for k, v in sorted(surf_area.items())},
+        "surface_area_m2_by_thickness_mm": gross_area,
+        "surface_area_gross_m2_by_thickness_mm": gross_area,
+        "surface_area_net_m2_by_thickness_mm": net_area,
+        "openings_area_m2_by_thickness_mm": openings_by_thk,
         "errors": err,
         "warnings": warn,
     }
@@ -452,8 +468,12 @@ def print_report(rep: Dict[str, object]) -> None:
         print(f"  storey {n}: {z} m")
     for k, v in rep["member_length_m_by_section"].items():
         print(f"  section {k}: {v} m")
+    net_by_thk = rep.get("surface_area_net_m2_by_thickness_mm", {})
+    open_by_thk = rep.get("openings_area_m2_by_thickness_mm", {})
     for k, v in rep["surface_area_m2_by_thickness_mm"].items():
-        print(f"  2D members t={k} mm: {v} m2")
+        net = net_by_thk.get(k, v)
+        opens = open_by_thk.get(k, 0.0)
+        print(f"  2D members t={k} mm: {v} m2 gross, {net} m2 net (openings {opens} m2)")
     for w in rep["warnings"]:
         print(f"  WARNING {w}")
     for e in rep["errors"]:

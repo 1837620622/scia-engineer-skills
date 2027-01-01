@@ -715,6 +715,79 @@ def test_openapi_temp_isolation_and_inventory():
         create.assert_not_called()
 
 
+def test_preview_cjk_font_fallback():
+    import contextlib
+    import io
+    import warnings
+    import saf_preview
+
+    for name in ("Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK KR",
+                 "Noto Sans CJK JP", "Noto Sans CJK TC", "Source Han Sans SC", "WenQuanYi Zen Hei",
+                 "WenQuanYi Micro Hei"):
+        assert name in saf_preview.CJK_FONT_CANDIDATES, name
+    families = saf_preview.matplotlib.rcParams["font.sans-serif"]
+    assert families[-1] == "DejaVu Sans" and all(f in families for f in saf_preview.CJK_FONTS)
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        m = SafModel("中文测试模型")
+        m.add_material("混凝土", "Concrete", "C30/37")
+        m.add_rect_section("框架柱-500", "混凝土", 500, 500)
+        m.add_storey("首层", 0.0)
+        m.add_member((0, 0, 0), (0, 0, 3.6), "框架柱-500", "Column", name="框架柱-1")
+        m.add_member((0, 0, 3.6), (6, 0, 3.6), "框架柱-500", "Beam", name="框架梁-1")
+        p = m.save(t / "cn.xlsx")
+        out = t / "cn.png"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = saf_preview.main([str(p), "-o", str(out), "--labels"])
+        assert code == 0 and out.is_file(), buf.getvalue()
+        if not saf_preview.CJK_FONTS:
+            print("skipping CJK glyph render check: matplotlib found no Chinese font on this machine")
+            return
+        assert families[0] in saf_preview.CJK_FONTS, families
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            saf_preview.draw(p, out, labels=True)
+        missing = [str(w.message) for w in caught if "missing from font" in str(w.message)]
+        assert not missing, missing
+
+
+def test_check_and_report_label_gross_and_net_slab_area():
+    import contextlib
+    import io
+    from saf_report import report, to_markdown
+    import saf_check
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        m = SafModel("开洞楼板")
+        m.add_material("C30", "Concrete", "C30/37")
+        m.add_rect_section("C500", "C30", 500, 500)
+        m.add_storey("首层", 0.0)
+        m.add_point_support((0, 0, 0), "Fixed")
+        m.add_member((0, 0, 0), (0, 0, 4.5), "C500", "Column", name="柱-1")
+        s = m.add_surface([(0, 0, 4.5), (12, 0, 4.5), (12, 6, 4.5), (0, 6, 4.5)], "C30", 200, name="楼板-1")
+        m.add_opening(s, [(1, 1, 4.5), (3, 1, 4.5), (3, 3, 4.5), (1, 3, 4.5)], name="洞口-1")
+        p = m.save(t / "slab.xlsx")
+        rep = check(p)
+        assert not rep["errors"], rep["errors"]
+        assert rep["surface_area_m2_by_thickness_mm"] == {"200": 72.0}
+        assert rep["surface_area_gross_m2_by_thickness_mm"] == {"200": 72.0}
+        assert rep["surface_area_net_m2_by_thickness_mm"] == {"200": 68.0}
+        assert rep["openings_area_m2_by_thickness_mm"] == {"200": 4.0}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            saf_check.print_report(rep)
+        assert "2D members t=200 mm: 72.0 m2 gross, 68.0 m2 net (openings 4.0 m2)" in buf.getvalue(), buf.getvalue()
+        R = report(p)
+        d = R["by_thickness"][("Plate", "C30", 0.2)]
+        assert round(d["area"], 3) == 68.0 and round(d["gross_area"], 3) == 72.0, d
+        md = to_markdown(R)
+        assert "Net area [m2] | Gross area [m2]" in md, md
+        assert "| Plate | C30 | 200 | 1 | 68.00 | 72.00 |" in md, md
+        assert "gross area 72.00 m2 minus openings 4.00 m2 = net area 68.00 m2" in md, md
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

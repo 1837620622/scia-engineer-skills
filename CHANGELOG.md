@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+- `saf_preview.py`: Chinese-capable font fallback expanded (Microsoft YaHei, SimHei, DengXian, Microsoft JhengHei,
+  PingFang SC, Hiragino Sans GB, Heiti SC, STHeiti, Songti SC, Arial Unicode MS, Noto Sans CJK SC/TC/JP/KR,
+  Noto Sans SC/TC/JP/KR, Noto Serif CJK SC/TC/JP/KR, Source Han Sans SC/CN/TC, Source Han Serif SC/CN, WenQuanYi
+  Zen Hei, WenQuanYi Micro Hei) and every name is resolved with matplotlib `findfont` before it joins
+  `font.sans-serif`. A Linux install that only registers e.g. `Noto Sans CJK KR` no longer falls back to DejaVu Sans
+  and renders Chinese member names as boxes; `--labels` prints a note when no Chinese font is found
+- `saf_check.py`: the 2D member area per thickness is labelled as gross and net. `surface_area_m2_by_thickness_mm`
+  keeps the gross polygon area before openings (unchanged); new `surface_area_gross_m2_by_thickness_mm`,
+  `surface_area_net_m2_by_thickness_mm` (openings subtracted) and `openings_area_m2_by_thickness_mm`; the printed
+  line reads `2D members t=200 mm: 2052.0 m2 gross, 1800.0 m2 net (openings 252.0 m2)`
+- `saf_report.py`: the 2D member table is titled as net area and adds a Gross area column, `by_thickness` rows carry
+  `gross_area` next to the net `area` used for volume, mass, self weight and surface loads, and a summary line
+  states gross minus openings = net. Matches the SAF 2.2.0 wording where an opening is a separate object with its
+  own area inside a 2D member. Copies in `scia-frame-model` synced with `tools/sync_shared.py`
+- New tests: `test_preview_cjk_font_fallback` (renders a model named 框架柱-1 and asserts no `Glyph ... missing`
+  warnings) and `test_check_and_report_label_gross_and_net_slab_area` (72 m2 gross, 4 m2 opening, 68 m2 net in both
+  tools)
+
 ## 1.5.2 - 2027-01-01
 - `skills/scia-engineer/references/saf-format.md`: the RelConnectsRigidCross `1D Members` row carried a
   truncated markdown link (`([StructuralCurveMember](../structural-analys`); the cell now reads
