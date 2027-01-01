@@ -16,18 +16,45 @@ English | [简体中文](README.md)
 
 </div>
 
-Skills that follow the open [Agent Skills specification](https://agentskills.io/specification), so they work in
-Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and any other agent that reads `SKILL.md`.
+Skills that follow the open [Agent Skills specification](https://agentskills.io/specification), so they work in Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and any other agent that reads `SKILL.md`.
 
-The idea: **don't click through SCIA**. Turn drawings into parameters, generate a
-[SAF](https://www.saf.guide) file (Structural Analysis Format, the open Excel-based exchange format managed by
-SCIA) with Python, open it in SCIA Engineer with `File > Open from > SAF model`, then mesh, calculate and check.
-The same SAF also opens in Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA and other SAF-capable programs.
+The idea: **don't click through SCIA**. Turn drawings into parameters, generate a [SAF](https://www.saf.guide) file (Structural Analysis Format, the open Excel-based exchange format managed by SCIA) with Python, open it in SCIA Engineer with `File > Open from > SAF model`, then mesh, calculate and check. The same SAF also opens in Dlubal, SOFiSTiK, AxisVM, FEM-Design, RISA and other SAF-capable programs.
 
 <div align="center">
 <img src="docs/example-frame-preview.png" alt="Example frame preview" width="95%">
-<br><sub>Two-storey frame from assets/params.example.yaml: atrium void, sloped atrium roof, cantilever balcony. Preview drawn without SCIA.</sub>
+<br><sub>Two-storey frame from <code>skills/scia-frame-model/assets/params.example.yaml</code>: atrium void, sloped roof, cantilever balcony. Preview drawn without opening SCIA</sub>
+
+<img src="docs/steel-hall-preview.png" alt="Steel portal hall preview" width="80%">
+<br><sub>Steel portal hall preview from <code>examples/steel-portal-hall.yaml</code></sub>
 </div>
+
+## What problem it solves
+
+Building a frame in SCIA means drawing grids, placing columns, beams and slabs, deleting members and slabs at the atrium, adding sloped roofs, cantilevers, walls, supports and load combinations — a few hundred clicks per building. In a class project eight students get the same building with only storey heights and spans changed, and it gets built eight times. Manual modelling also drifts from the drawings: node, member and slab counts, missing sections or materials, all checked by counting backwards.
+
+This repository writes the whole building as one `params.yaml` and lets scripts produce and self-check the SAF: grids, storeys, columns, beams (with atrium exclusions), cantilever and secondary beams, slab openings, sloped roofs, walls, supports, loads and EN combinations all live in the parameters. The builder emits a check report and a PNG preview; after opening in SCIA, running Check and calculating, `results.yaml` closes the loop.
+
+Read this before starting:
+
+- SCIA Engineer is Windows only. Generating and checking SAF is plain Python and usually runs on macOS or Linux, without guarantee; opening the model, calculating and producing result pictures still happen in SCIA on Windows.
+- The live import check was done in **SCIA Engineer 24.0** (SAF 2.0.0, 0 errors, node / member / surface / parametric section counts identical). Other versions have not been tested live, so always run Check structure data and Connect members/nodes in the target version before delivering.
+- The scripts produce analysis-model geometry and input data, **not a structural design**. Sections, materials and loads must be confirmed by a qualified engineer and results checked by hand.
+- Stress and displacement contour pictures are exported natively by SCIA. The scripts only plan and check them; they neither calculate in place of SCIA nor redraw a contour.
+
+## Workflow
+
+```mermaid
+flowchart TB
+    D["Drawings / sketch / coursework brief<br/>DWG · DXF · spoken dimensions"] --> C["cad_extract.py (optional)<br/>grids and columns from a floor plan → draft params.yaml"]
+    D --> P["params.yaml: one file describes the building<br/>grids · storeys · columns · beams · slab openings · sloped roof · walls · supports · loads · EN combos"]
+    C --> P
+    P --> B["frame_builder.py / batch.py<br/>generate SAF .xlsx (2.0.0 by default, legacy --saf-version 1.0.5)<br/>+ check report + PNG preview"]
+    B --> V["Local wrap-up<br/>saf_check.py validation · saf_preview.py 4K overview<br/>saf_report.py take-off and loads · saf_to_dxf.py · saf_diff.py"]
+    B --> Q["SCIA Engineer on Windows<br/>File > Open from > SAF model<br/>Check structure data → Connect members/nodes → mesh → calculate"]
+    Q --> R["saf_results.py<br/>plan gives the pictures to take → take them in SCIA → check against results.yaml<br/>verifies screenshot width (4K)"]
+```
+
+The scripts do not calculate in place of SCIA: `saf_results.py plan` only lists the contour pictures to take (tree path, combination, value, settings). After SCIA calculates, fill `results.yaml` from its output and `check` compares item by item.
 
 ## Skills
 
@@ -68,32 +95,7 @@ python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o param
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
-Copy the `*_saf.xlsx` to a Windows PC with SCIA Engineer, `File > Open from > SAF model`, then
-Check structure data, Connect members/nodes, mesh and calculate.
-
-## SCIA versions
-
-| SCIA Engineer | SAF to write | How |
-| --- | --- | --- |
-| 21.1, 22, 23, 24, 25, 26 and later | 2.0.0 (default) | nothing to add |
-| 19.1, 20.0, 21.0 | 1.0.5 (legacy) | add `--saf-version 1.0.5`, or `saf_version: 1.0.5` in params.yaml |
-
-- why 2.0.0: SCIA supports all of SAF 2.0.0 since 21.1 and lists 1.0.5 to 2.1.0 as its import range, so 2.0.0
-  sits in the middle and also opens in Dlubal, SOFiSTiK, AxisVM and FEM-Design
-- no 2.2.0: SCIA does not import 2.2.0 yet; `saf_check.py` warns about such files
-- the 1.0.5 mode drops the columns added after 1.0.5 according to the saf.guide release notes (eccentricities,
-  areas, load vectors, National code); best effort, not tried on a real 19.x/20.x install, so import a small
-  model first
-- reading is wider: `saf_check`, `saf_report`, `saf_diff` and `saf_to_dxf` read SAF 1.0.5 to 2.2.0 from SCIA,
-  Revit, AutoConverter or any other exporter, convert imperial units (ft, in, kip, psf) to metric, match headers
-  regardless of case and spacing, and read members that only have Begin node / End node
-- student and commercial licences read and write SAF the same way; only the licence terms and watermark differ
-- result pictures (`saf_results.py`) work with every SCIA version: 19.1 to 25 classic interface (Main tree >
-  Results), 26/2026 and 2027 new interface (Results workstation), same command names (3D displacement, 3D stress,
-  Reactions, 1D internal forces, 2D displacement); `--scia-version` only changes where the menu note points. The
-  script plans and checks; SCIA does the calculation and draws every picture (never redrawn, so they match the official output)
-- 4K pictures: right-click > Save image to file, width 3840, anti-aliasing Super, graphic window at 16:9 for 3840x2160;
-  `check` reads every picture's pixel size and fails below width 3840 (`--exact-4k` for exactly 3840x2160)
+Copy the `*_saf.xlsx` to a Windows PC with SCIA Engineer, `File > Open from > SAF model`, then Check structure data, Connect members/nodes, mesh and calculate.
 
 ## Install for your agent
 
@@ -124,7 +126,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1   # if Windows says runni
 
 **Claude Code plugin marketplace**:
 
-```
+```text
 /plugin marketplace add 1837620622/scia-engineer-skills
 /plugin install scia-engineer-skills@scia-engineer-skills
 ```
@@ -138,6 +140,21 @@ Then just ask, for example:
 > Model this sketch in SCIA: 8 bays of 6 m one way, 4 bays of 7.2 m the other, three storeys of 3.9 m, an atrium between grids 4-6 and B-C with no slabs above ground
 >
 > Eight students have the same building with different storey heights and spans, make the eight SAF files
+
+## SCIA versions
+
+| SCIA Engineer | SAF to write | How |
+| --- | --- | --- |
+| 21.1, 22, 23, 24, 25, 26 and later | 2.0.0 (default) | nothing to add |
+| 19.1, 20.0, 21.0 | 1.0.5 (legacy) | add `--saf-version 1.0.5`, or `saf_version: 1.0.5` in params.yaml |
+
+- why 2.0.0: SCIA supports all of SAF 2.0.0 since 21.1 and lists 1.0.5 to 2.1.0 as its import range, so 2.0.0 sits in the middle and also opens in Dlubal, SOFiSTiK, AxisVM and FEM-Design
+- no 2.2.0: SCIA does not import 2.2.0 yet; `saf_check.py` warns about such files
+- the 1.0.5 mode drops the columns added after 1.0.5 according to the saf.guide release notes (eccentricities, areas, load vectors, National code); best effort, not tried on a real 19.x/20.x install, so import a small model first
+- reading is wider: `saf_check`, `saf_report`, `saf_diff` and `saf_to_dxf` read SAF 1.0.5 to 2.2.0 from SCIA, Revit, AutoConverter or any other exporter, convert imperial units (ft, in, kip, psf) to metric, match headers regardless of case and spacing, and read members that only have Begin node / End node
+- student and commercial licences read and write SAF the same way; only the licence terms and watermark differ
+- result pictures (`saf_results.py`) work with every SCIA version: 19.1 to 25 classic interface (Main tree > Results), 26/2026 and 2027 new interface (Results workstation), same command names (3D displacement, 3D stress, Reactions, 1D internal forces, 2D displacement); `--scia-version` only changes where the menu note points. The script plans and checks; SCIA does the calculation and draws every picture (never redrawn, so they match the official output)
+- 4K pictures: right-click > Save image to file, width 3840, anti-aliasing Super, graphic window at 16:9 for 3840x2160; `check` reads every picture's pixel size and fails below width 3840 (`--exact-4k` for exactly 3840x2160)
 
 ## What a params.yaml looks like
 
@@ -168,10 +185,7 @@ todo:
   - sections and concrete grade are assumptions
 ```
 
-Full format: [params-format.md](skills/scia-frame-model/references/params-format.md). Steel hall example:
-[examples/steel-portal-hall.yaml](examples/steel-portal-hall.yaml).
-
-<div align="center"><img src="docs/steel-hall-preview.png" alt="Steel portal hall preview" width="80%"></div>
+Full format: [params-format.md](skills/scia-frame-model/references/params-format.md). Steel hall example: [examples/steel-portal-hall.yaml](examples/steel-portal-hall.yaml).
 
 ## Use it as a Python library
 
@@ -190,7 +204,7 @@ m.save("portal_saf.xlsx")
 
 ## Layout
 
-```
+```text
 scia-engineer-skills/
 ├── skills/
 │   ├── scia-engineer/            all-round skill: SKILL.md, scripts/, references/, assets/
@@ -204,44 +218,26 @@ scia-engineer-skills/
 └── AGENTS.md / CLAUDE.md         repository notes for agents
 ```
 
-Every skill folder is self-contained and works when copied alone; `tools/sync_shared.py` keeps the shared
-scripts identical and CI checks it.
+Every skill folder is self-contained and works when copied alone; `tools/sync_shared.py` keeps the shared scripts identical and CI checks it.
 
 ## Quality
 
-- `tools/validate_skills.py` checks the Agent Skills rules (name format equals folder, description up to
-  1024 chars, referenced files exist, scripts compile); the official `skills-ref validate` passes too
-- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory; see the table above
-  for which SAF to write for your SCIA version
-- `tests/test_skills.py` covers writing, reading back, bad input, the examples and batch variants; CI runs on
-  Windows only, like SCIA: every Python from 3.9 to 3.14; 3.12 is the main tested and recommended version, the others pass CI
-  but are not guaranteed; install scripts under PowerShell 7,
-  Windows PowerShell 5.1 and Git Bash
+- `tools/validate_skills.py` checks the Agent Skills rules (name format equals folder, description up to 1024 chars, referenced files exist, scripts compile); the official `skills-ref validate` passes too
+- every SAF header comes from the official SAF 2.0.0 example file, none is typed from memory; see the table above for which SAF to write for your SCIA version
+- `tests/test_skills.py` covers writing, reading back, bad input, the examples and batch variants; CI runs on Windows only, like SCIA: every Python from 3.9 to 3.14; 3.12 is the main tested and recommended version, the others pass CI but are not guaranteed; install scripts under PowerShell 7, Windows PowerShell 5.1 and Git Bash
 - `saf_check.py` reads the official HOUSE (2.0.0 / 2.1.0 / 2.2.0) and STEEL_HALL (1.0.5) examples with 0 errors
-- security: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials (zizmor: no findings),
-  Dependabot checks Actions and dependencies monthly (requirements are minimum versions so Python 3.9 still
-  installs; a floor is raised only for a security advisory), bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names
-  starting with `=` are written as text, never as formulas; batch folder names drop `..` and Windows reserved
-  names such as CON or NUL and keep Chinese names. See [SECURITY.md](SECURITY.md) to report a vulnerability
-- real-world import check: generated SAF 2.0.0 multi-storey RC frame models have been imported on Windows in
-  SCIA Engineer 24.0 (`File > Open from > SAF model`, 0 errors, exact node/member/surface/section counts);
-  other SCIA versions have not all been tested live, so always run Check structure data and Connect
-  members/nodes in the target SCIA version before delivering, and please open an issue if an import fails
+- security: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials (zizmor: no findings), Dependabot checks Actions and dependencies monthly (requirements are minimum versions so Python 3.9 still installs; a floor is raised only for a security advisory), bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names starting with `=` are written as text, never as formulas; batch folder names drop `..` and Windows reserved names such as CON or NUL and keep Chinese names. See [SECURITY.md](SECURITY.md) to report a vulnerability
+- real-world import check: generated SAF 2.0.0 multi-storey RC frame models have been imported on Windows in SCIA Engineer 24.0 (`File > Open from > SAF model`, 0 errors, exact node/member/surface/section counts); other SCIA versions have not all been tested live, so always run Check structure data and Connect members/nodes in the target SCIA version before delivering, and please open an issue if an import fails
 
 ## FAQ
 
-**macOS?** SCIA Engineer is Windows only and this repository is tested on Windows only. The scripts are plain
-Python and usually run on macOS or Linux too, without guarantee; opening the model still needs Windows.
+**macOS?** SCIA Engineer is Windows only and this repository is tested on Windows only. The scripts are plain Python and usually run on macOS or Linux too, without guarantee; opening the model still needs Windows.
 
-**Student licence?** It opens SAF files. The student licence is free, renewed yearly, non-commercial only; output
-carries a Student version mark and student projects do not open in a commercial licence.
+**Student licence?** It opens SAF files. The student licence is free, renewed yearly, non-commercial only; output carries a Student version mark and student projects do not open in a commercial licence.
 
-**The client sent a Revit file?** With structural columns, beams and floors (an analytical model) use SCIA's free
-CADS Revit link. With an architectural model only, export IFC and try SCIA AutoConverter, else write a params.yaml
-from the drawings.
+**The client sent a Revit file?** With structural columns, beams and floors (an analytical model) use SCIA's free CADS Revit link. With an architectural model only, export IFC and try SCIA AutoConverter, else write a params.yaml from the drawings.
 
-**Internal forces by script?** `scia_openapi_demo.py` starts SCIA from Python through the OpenAPI + ADM,
-calculates and exports internal forces (Windows, local SCIA, pythonnet).
+**Internal forces by script?** `scia_openapi_demo.py` starts SCIA from Python through the OpenAPI + ADM, calculates and exports internal forces (Windows, local SCIA, pythonnet).
 
 ## Credits
 
@@ -252,16 +248,10 @@ calculates and exports internal forces (Windows, local SCIA, pythonnet).
 
 ## Disclaimer
 
-The scripts produce analysis-model geometry and input data, not a structural design. Sections, materials and
-loads must be confirmed by a qualified engineer and results checked by hand. SCIA Engineer is a product of SCIA nv,
-Nemetschek Group; this project is not affiliated with it.
+The scripts produce analysis-model geometry and input data, not a structural design. Sections, materials and loads must be confirmed by a qualified engineer and results checked by hand. SCIA Engineer is a product of SCIA nv, Nemetschek Group; this project is not affiliated with it.
 
 ## License
 
 Copyright (c) 2026 [1837620622](https://github.com/1837620622). All rights reserved.
 
-[Non-Commercial Learning License](LICENSE): free for personal study, teaching and academic research only.
-No commercial use, no selling or reselling (including paid coursework or modelling services and listings on
-Xianyu, Taobao or any marketplace), no redistribution or re-upload. Commercial licence or copyright purchase:
-chuankangkk1@gmail.com. Third-party parts keep their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Versions up to v1.4.1 were published under MIT; copies obtained before 2026-12-11 keep those terms.
+[Non-Commercial Learning License](LICENSE): free for personal study, teaching and academic research only. No commercial use, no selling or reselling (including paid coursework or modelling services and listings on Xianyu, Taobao or any marketplace), no redistribution or re-upload. Commercial licence or copyright purchase: chuankangkk1@gmail.com. Third-party parts keep their own licences, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Versions up to v1.4.1 were published under MIT; copies obtained before 2026-12-11 keep those terms.

@@ -16,14 +16,45 @@
 
 </div>
 
-一套符合 [Agent Skills 开放规范](https://agentskills.io/specification) 的技能包，Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode 等支持 `SKILL.md` 的 Agent 都能直接用。
+一套符合 [Agent Skills 开放规范](https://agentskills.io/specification) 的技能包，Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode 等能读 `SKILL.md` 的 Agent 都能直接用。
 
-核心思路是**不手点 SCIA**，把图纸变成参数，用 Python 生成 [SAF](https://www.saf.guide)（Structural Analysis Format，SCIA 主导的开放 Excel 格式），在 SCIA Engineer 里 `File > Open from > SAF model` 一键打开，再做网格划分、计算和验算。SAF 也能被 Dlubal、SOFiSTiK、AxisVM、FEM-Design、RISA 等软件读取。
+核心做法是**不手点 SCIA**：把图纸变成参数，用 Python 生成 [SAF](https://www.saf.guide)（Structural Analysis Format，SCIA 主导的开放 Excel 格式），在 SCIA Engineer 里 `File > Open from > SAF model` 打开，再划网格、计算和验算。SAF 也能被 Dlubal、SOFiSTiK、AxisVM、FEM-Design、RISA 等软件读取。
 
 <div align="center">
 <img src="docs/example-frame-preview.png" alt="示例框架模型预览" width="95%">
-<br><sub>assets/params.example.yaml 生成的两层框架，中庭开洞、坡屋面、悬挑阳台，没开 SCIA 直接出的预览图</sub>
+<br><sub><code>skills/scia-frame-model/assets/params.example.yaml</code> 生成的两层框架：中庭开洞、坡屋面、悬挑阳台。没开 SCIA 直接出的预览图</sub>
+
+<img src="docs/steel-hall-preview.png" alt="钢结构门式厂房预览" width="80%">
+<br><sub><code>examples/steel-portal-hall.yaml</code> 的钢结构门式厂房预览</sub>
 </div>
+
+## 解决什么问题
+
+在 SCIA 里建一栋框架楼要画轴网、点柱、点梁、在中庭处删梁删板、设坡屋面和悬挑，再加上墙、支座和荷载组合；一栋楼几百次点击。课设里 8 个同学是同一栋楼、只有层高和跨度不同，就要建 8 遍。手工建模还容易和图纸对不上：节点、杆件、板的数量，截面和材料写没写全，全靠回头数。
+
+这个仓库把一栋楼写成一份 `params.yaml`，由脚本生成 SAF 并自检：轴网、楼层、柱、梁（可挖中庭）、悬挑/次梁、楼板开洞、坡屋面、墙、支座、荷载和 EN 组合都在参数里；生成后自动出校验报告和 PNG 预览；拿到 SCIA 里打开、Check、计算之后，再用 `results.yaml` 核对。
+
+动手之前先看边界：
+
+- SCIA Engineer 只有 Windows 版。生成和检查 SAF 是纯 Python 脚本，macOS / Linux 上一般也能跑，但不做保证；打开模型、计算、出云图仍要在 Windows 的 SCIA 里做。
+- 实机导入验证在 **SCIA Engineer 24.0** 上完成（SAF 2.0.0，0 错误，节点、杆件、板与参数化截面数量一致）。其余版本没有逐一实机测试，交付前请在目标版本里打开并运行 Check structure data / Connect members/nodes。
+- 脚本生成的是分析模型的几何和输入数据，**不是结构设计**。截面、材料、荷载要由有资质的工程师确认，计算结果要人工复核。
+- 受力云图和结果图由 SCIA 原生导出，脚本只出出图清单和核对结果，不替 SCIA 算数，也不自己画云图。
+
+## 工作流程
+
+```mermaid
+flowchart TB
+    D["图纸 / 手稿 / 课设题目<br/>DWG · DXF · 口述尺寸"] --> C["cad_extract.py（可选）<br/>提取轴网与柱网 → 草稿 params.yaml"]
+    D --> P["params.yaml：一份文件描述整栋楼<br/>轴网 · 楼层 · 柱 · 梁 · 楼板开洞 · 坡屋面 · 墙 · 支座 · 荷载 · EN 组合"]
+    C --> P
+    P --> B["frame_builder.py / batch.py<br/>生成 SAF .xlsx（默认 2.0.0，旧版 --saf-version 1.0.5）<br/>+ 校验报告 + PNG 预览"]
+    B --> V["本地收尾<br/>saf_check.py 校验 · saf_preview.py 4K 总览图<br/>saf_report.py 工程量与荷载 · saf_to_dxf.py · saf_diff.py"]
+    B --> Q["Windows 本机 SCIA Engineer<br/>File > Open from > SAF model<br/>Check structure data → Connect members/nodes → 划网格 → 计算"]
+    Q --> R["saf_results.py<br/>plan 出云图清单 → 在 SCIA 出图 → check 核对 results.yaml<br/>检查截图宽度（4K）"]
+```
+
+脚本这边不替 SCIA 做计算：`saf_results.py plan` 只列出要出的云图（路径、组合、取值、设置），算完把 SCIA 的数填进 `results.yaml`，`check` 再逐项核对。
 
 ## 包含的技能
 
@@ -59,26 +90,11 @@ python skills/scia-engineer/scripts/saf_results.py check skills/scia-frame-model
 # 5. 从 DWG/DXF 图纸提取轴网与柱网草稿（可选依赖 ezdxf）
 python skills/scia-frame-model/scripts/cad_extract.py plan.dxf --plan 1 -o params.yaml
 
-# 6. 批量，一个底稿加多个变体
+# 6. 批量：一个底稿加多个变体
 python skills/scia-frame-model/scripts/batch.py --variants examples/variants/base.yaml examples/variants/variants.yaml -o jobs --preview
 ```
 
-生成的 `*_saf.xlsx` 拷到装了 SCIA Engineer 的 Windows 电脑，`File > Open from > SAF model` 打开，然后 Check structure data，Connect members/nodes，划网格，计算。
-
-## 兼容哪些 SCIA 版本
-
-| SCIA Engineer 版本 | 用哪个 SAF | 怎么生成 |
-| --- | --- | --- |
-| 21.1、22、23、24、25、26 及以后 | 2.0.0（默认） | 直接用，什么都不用加 |
-| 19.1、20.0、21.0 | 1.0.5（旧格式） | 加 `--saf-version 1.0.5`，或 params.yaml 里写 `saf_version: 1.0.5` |
-
-- 为什么默认 2.0.0：SCIA 从 21.1 起完整支持 SAF 2.0.0，官方列出的 SCIA 导入范围是 1.0.5 到 2.1.0，2.0.0 在中间，新旧 SCIA 和 Dlubal、SOFiSTiK、AxisVM、FEM-Design 都能读
-- 不写 2.2.0：SCIA 目前不导入 2.2.0，`saf_check.py` 遇到 2.2.0 文件会提醒
-- 1.0.5 模式按 saf.guide 发布说明去掉 1.0.5 之后新增的列（偏心、面积、斜向荷载向量、National code 等），属于尽力兼容，没在 19.x/20.x 真机上试过，用前先导个小模型
-- 读取方向更宽：`saf_check`、`saf_report`、`saf_diff`、`saf_to_dxf` 能读 1.0.5 到 2.2.0 的文件，不管是 SCIA、Revit、AutoConverter 还是其他软件导出的，英制单位（ft、in、kip、psf）自动换算成公制，表头大小写空格不一致也能认，只有 Begin node/End node 的梁也能读
-- 学生版和商业版读写 SAF 一样，区别只在授权和水印
-- 云图出图（`saf_results.py`）不挑 SCIA 版本：19.1 到 25 是经典界面，在主树 Results 下；26/2026、2027 是新界面，在 Results 工作区，命令名一样（3D displacement、3D stress、Reactions、1D internal forces、2D displacement），`--scia-version` 只改提示里的菜单位置。脚本只出清单和核对，不替 SCIA 算数，也不自己画云图，图都是 SCIA 原生导出，和官方一模一样
-- 4K 出图：SCIA 里右键 Save image to file，宽度填 3840，抗锯齿选 Super，图形窗口调成 16:9 就是 3840x2160；`check` 会读每张图的像素，宽度不到 3840 直接报错，`--exact-4k` 要求正好 3840x2160
+生成的 `*_saf.xlsx` 拷到装了 SCIA Engineer 的 Windows 电脑，`File > Open from > SAF model` 打开，然后 Check structure data、Connect members/nodes、划网格、计算。
 
 ## 安装到你的 Agent
 
@@ -94,7 +110,7 @@ python skills/scia-frame-model/scripts/batch.py --variants examples/variants/bas
 **一键安装**，默认装到 `~/.claude/skills` 和 `~/.agents/skills`，覆盖上面所有 Agent：
 
 ```powershell
-.\install.ps1                                  # Windows (PowerShell 5.1 / 7)
+.\install.ps1                                  # Windows（PowerShell 5.1 / 7）
 .\install.ps1 -Targets claude,agents,gemini
 .\install.ps1 -Project C:\work\my-proj
 powershell -ExecutionPolicy Bypass -File .\install.ps1   # 提示“禁止运行脚本”时用这一行，只对这次生效，不改系统设置
@@ -109,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1   # 提示“禁止运行
 
 **Claude Code 插件市场**：
 
-```
+```text
 /plugin marketplace add 1837620622/scia-engineer-skills
 /plugin install scia-engineer-skills@scia-engineer-skills
 ```
@@ -118,11 +134,26 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1   # 提示“禁止运行
 
 **手动**：把 `skills/` 下的两个文件夹复制到上表的目录里，重启 Agent。
 
-装好后直接说需求就行，比如：
+装好后直接说需求，比如：
 
 > 把这张手稿在 SCIA 里建出来，横向 6 m 一跨共 8 跨，纵向 7.2 m 一跨共 4 跨，三层，层高 3.9 m，4 到 6 轴、B 到 C 轴是中庭，二层以上不要楼板
 >
 > 我有 8 个同学的课设，同一栋楼层高和跨度不一样，批量出 8 个 SAF
+
+## 兼容哪些 SCIA 版本
+
+| SCIA Engineer 版本 | 用哪个 SAF | 怎么生成 |
+| --- | --- | --- |
+| 21.1、22、23、24、25、26 及以后 | 2.0.0（默认） | 直接用，什么都不用加 |
+| 19.1、20.0、21.0 | 1.0.5（旧格式） | 加 `--saf-version 1.0.5`，或 params.yaml 里写 `saf_version: 1.0.5` |
+
+- 为什么默认 2.0.0：SCIA 从 21.1 起完整支持 SAF 2.0.0，官方列出的 SCIA 导入范围是 1.0.5 到 2.1.0，2.0.0 在中间，新旧 SCIA 和 Dlubal、SOFiSTiK、AxisVM、FEM-Design 都能读
+- 不写 2.2.0：SCIA 目前不导入 2.2.0，`saf_check.py` 遇到 2.2.0 文件会提醒
+- 1.0.5 模式按 saf.guide 发布说明去掉 1.0.5 之后新增的列（偏心、面积、斜向荷载向量、National code 等），属于尽力兼容，没在 19.x/20.x 真机上试过，用前先导个小模型
+- 读取方向更宽：`saf_check`、`saf_report`、`saf_diff`、`saf_to_dxf` 能读 1.0.5 到 2.2.0 的文件，不管是 SCIA、Revit、AutoConverter 还是其他软件导出的，英制单位（ft、in、kip、psf）自动换算成公制，表头大小写空格不一致也能认，只有 Begin node/End node 的梁也能读
+- 学生版和商业版读写 SAF 一样，区别只在授权和水印
+- 云图出图（`saf_results.py`）不挑 SCIA 版本：19.1 到 25 是经典界面，在主树 Results 下；26/2026、2027 是新界面，在 Results 工作区，命令名一样（3D displacement、3D stress、Reactions、1D internal forces、2D displacement），`--scia-version` 只改提示里的菜单位置。脚本只出清单和核对，不替 SCIA 算数，也不自己画云图，图都是 SCIA 原生导出，和官方一模一样
+- 4K 出图：SCIA 里右键 Save image to file，宽度填 3840，抗锯齿选 Super，图形窗口调成 16:9 就是 3840x2160；`check` 会读每张图的像素，宽度不到 3840 直接报错，`--exact-4k` 要求正好 3840x2160
 
 ## params.yaml 长什么样
 
@@ -155,8 +186,6 @@ todo:
 
 完整格式见 [params-format.md](skills/scia-frame-model/references/params-format.md)，钢结构厂房的例子见 [examples/steel-portal-hall.yaml](examples/steel-portal-hall.yaml)。
 
-<div align="center"><img src="docs/steel-hall-preview.png" alt="钢结构门式厂房预览" width="80%"></div>
-
 ## 也可以当 Python 库用
 
 ```python
@@ -174,7 +203,7 @@ m.save("portal_saf.xlsx")
 
 ## 目录结构
 
-```
+```text
 scia-engineer-skills/
 ├── skills/
 │   ├── scia-engineer/            全能技能：SKILL.md, scripts/, references/, assets/
@@ -188,13 +217,13 @@ scia-engineer-skills/
 └── AGENTS.md / CLAUDE.md         给 Agent 的仓库说明
 ```
 
-每个技能文件夹自包含，单独复制就能用，共享脚本由 `tools/sync_shared.py` 保持一致，CI 会检查。
+每个技能文件夹自包含，单独复制就能用；共享脚本由 `tools/sync_shared.py` 保持一致，CI 会检查。
 
 ## 质量保证
 
 - `tools/validate_skills.py` 按 Agent Skills 规范逐条校验（name 格式和文件夹一致，description 不超 1024 字符，引用文件存在，脚本能编译），官方 `skills-ref validate` 也通过
-- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名，各 SCIA 版本怎么选见上面的兼容表
-- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都跑，主测和推荐的是 3.12，其他版本 CI 能过但不做保证，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
+- SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名；各 SCIA 版本怎么选见上面的兼容表
+- `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体；CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都跑，主测和推荐的是 3.12，其他版本 CI 能过但不做保证；安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
 - `saf_check.py` 用官方 HOUSE（2.0.0 / 2.1.0 / 2.2.0）和 STEEL_HALL（1.0.5）示例文件测过，全部 0 错误
 - 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月检查 Actions 和依赖更新（requirements 只写最低版本，保证 3.9 也能装，只有安全漏洞才抬最低版本），CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
 - 实机验证：生成的 SAF 2.0.0 实际工程框架模型已在 Windows 本机 SCIA Engineer 24.0 中通过 `File > Open from > SAF model` 实测导入通过（节点、1D 杆件、2D 板与参数化截面数量 100% 吻合，0 错误）；其余 SCIA 版本尚未逐一实机测试，交付前务必在目标版本 SCIA 里打开并运行 Check structure data / Connect members/nodes，发现问题欢迎提 Issue
@@ -224,7 +253,4 @@ scia-engineer-skills/
 
 版权所有 (c) 2026 [1837620622](https://github.com/1837620622)，保留所有权利。
 
-[非商业学习许可](LICENSE)：仅限个人学习、教学和学术研究免费使用。禁止任何商业使用，禁止出售、转售（包括代做课设、
-代建模等付费服务，以及在闲鱼、淘宝等任何平台上架），禁止再分发或重新上传。商业授权或购买版权请发邮件至
-chuankangkk1@gmail.com。协议以英文文本为准，附中文译本。第三方部分保留其原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-v1.4.1 及以前的版本以 MIT 发布，2026-12-11 之前获得的副本仍按 MIT。
+[非商业学习许可](LICENSE)：仅限个人学习、教学和学术研究免费使用。禁止任何商业使用，禁止出售、转售（包括代做课设、代建模等付费服务，以及在闲鱼、淘宝等任何平台上架），禁止再分发或重新上传。商业授权或购买版权请发邮件至 chuankangkk1@gmail.com。协议以英文文本为准，附中文译本。第三方部分保留其原许可，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。v1.4.1 及以前的版本以 MIT 发布，2026-12-11 之前获得的副本仍按 MIT。
