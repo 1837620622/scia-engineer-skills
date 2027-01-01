@@ -30,6 +30,20 @@ def _norm(v):
         return str(v).strip()
 
 
+def _by_name(rows: List[dict], skip: set) -> Dict[str, dict]:
+    """Rows keyed by Name (or key on the Model sheet); rows with neither (e.g. result tables
+    without a Name column) are skipped instead of becoming a 'None' key."""
+    out: Dict[str, dict] = {}
+    for r in rows:
+        if str(r.get("key")) in skip:
+            continue
+        k = r.get("Name") if r.get("Name") not in (None, "") else r.get("key")
+        if k in (None, ""):
+            continue
+        out[str(k)] = r
+    return out
+
+
 def diff(a: Path, b: Path, ignore: Optional[List[str]] = None) -> Dict[str, Dict[str, object]]:
     ign = {"Id", "Parent ID"} | set(ignore or [])
     A, B = read_sheets(a), read_sheets(b)
@@ -38,8 +52,8 @@ def diff(a: Path, b: Path, ignore: Optional[List[str]] = None) -> Dict[str, Dict
         if sheet in ("Project",):
             continue
         skip = {"Created", "Last update", "Id", "Source application", "Source company"} if sheet == "Model" else set()
-        ra = {str(r.get("Name", r.get("key"))): r for r in A.get(sheet, []) if str(r.get("key")) not in skip}
-        rb = {str(r.get("Name", r.get("key"))): r for r in B.get(sheet, []) if str(r.get("key")) not in skip}
+        ra = _by_name(A.get(sheet, []), skip)
+        rb = _by_name(B.get(sheet, []), skip)
         only_a = sorted(set(ra) - set(rb))
         only_b = sorted(set(rb) - set(ra))
         changed = {}

@@ -6,8 +6,9 @@ Dlubal, SOFiSTiK, Revit, or the SCIA AutoConverter. Nothing is changed.
 
 Checks
   errors   (exit code 1): duplicate names, references to objects that do not exist
-           (section -> material, member/surface -> node, opening -> 2D member, support -> node,
-           load case -> load group, load -> member/2D member/load case, combination -> load case),
+           (section -> material, member/surface -> node, opening -> 2D member, support -> node
+           or member, load case -> load group, load -> member/2D member/load case,
+           combination -> load case),
            zero-length members, edge count that does not match the node list, empty required cells
   warnings: nodes at the same position, unused nodes, members or surfaces not connected
            to any support, non-planar flat surfaces, unknown sheets
@@ -47,7 +48,7 @@ KNOWN = {
     "StructuralCurveAction", "StructuralCurveMoment", "StructuralSurfaceAction",
     "StructuralSurfaceActionThermal", "StructuralCurveActionThermal", "StructuralPointActionFree",
     "StructuralCurveActionFree", "StructuralSurfaceActionFree", "StructuralSurfaceActionDistri",
-    "StructuralSurfaceActionDistribution", "StructuralPointSupportDeformation",
+    "StructuralSurfaceActionDistribution", "StructuralPointSupportDef", "StructuralPointSupportDeformation",
     "ResultInternalForce1D", "ResultInternalForce2DEdge",
 }
 REQUIRED = {
@@ -57,7 +58,7 @@ REQUIRED = {
     "StructuralCurveMember": ["Name", "Cross section", "Nodes", "Segments"],
     "StructuralSurfaceMember": ["Name", "Material", "Thickness [mm]", "Nodes", "Edges"],
     "StructuralSurfaceMemberOpening": ["Name", "2D Member", "Nodes", "Edges"],
-    "StructuralPointSupport": ["Name", "Node"],
+    "StructuralPointSupport": ["Name"],   # Node or Member depends on 'Boundary condition', see check()
     "StructuralLoadGroup": ["Name", "Load group type"],
     "StructuralLoadCase": ["Name", "Action type", "Load group", "Load type"],
 }
@@ -221,6 +222,13 @@ def check(path: Path) -> Dict[str, object]:
             for col in REQUIRED.get(sheet, []):
                 if r.get(col) in (None, ""):
                     err.append(f"{sheet} row {i}: required '{col}' is empty")
+            if sheet == "StructuralPointSupport":
+                # SAF 2.2.0: 'On beam' supports sit on a member (Member + Position x); only 'In node' needs Node
+                if str(r.get("Boundary condition") or "In node").strip() == "On beam":
+                    if r.get("Member") in (None, ""):
+                        err.append(f"{sheet} row {i}: required 'Member' is empty (Boundary condition = On beam)")
+                elif r.get("Node") in (None, ""):
+                    err.append(f"{sheet} row {i}: required 'Node' is empty")
             if "Name" in r and n is not None:
                 if n in seen:
                     err.append(f"{sheet}: duplicate name '{n}'")
@@ -339,7 +347,17 @@ def check(path: Path) -> Dict[str, object]:
                     adj[hn[0]].add(n)
 
     supported = set()
+    members_by_name = {row.get("Name"): row for row in S.get("StructuralCurveMember", [])}
     for r in S.get("StructuralPointSupport", []):
+        if str(r.get("Boundary condition") or "In node").strip() == "On beam":
+            mname = r.get("Member")
+            if mname in (None, ""):
+                continue  # reported above as an empty required cell
+            if mname not in members_by_name:
+                err.append(f"support {r.get('Name')}: member '{mname}' not found")
+            else:
+                supported.update(split(members_by_name[mname].get("Nodes")))
+            continue
         n = r.get("Node")
         if n and n not in xyz:
             err.append(f"support {r.get('Name')}: node '{n}' not found")

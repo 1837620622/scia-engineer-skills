@@ -35,17 +35,17 @@ Rules that apply to every sheet
 |---|---|---|---|
 | Name | String | yes | CS1 |
 | Material | String | yes | MAT1 |
-| Cross-section type | Enum | yes | Parametric Manufactured Compound General |
-| Shape | Enum | yes, if Cross-section type = Parametric yes, if Cross-sectio | T Section |
-| Parameters [mm] | String | yes, if Cross-section type = Parametric yes, if Cross-sectio | 50; 80; 500; 450 |
-| Profile | String | yes, if Cross-section type = Manufactured yes, if Cross-sect | HEB180 |
-| Form code | Enum | yes, if Cross-section type = Manufactured | 1 |
+| Cross-section Type | Enum | yes | Parametric Manufactured Compound General |
+| Shape | Enum | yes, if Cross-section Type = Parametric yes, if Cross-sectio | T Section |
+| Parameters [mm] | String | yes, if Cross-section Type = Parametric yes, if Cross-sectio | 50; 80; 500; 450 |
+| Profile | String | yes, if Cross-section Type = Manufactured yes, if Cross-sect | HEB180 |
+| Form code | Enum | yes, if Cross-section Type = Manufactured | 1 |
 | Description ID of the profile | Enum | no | 2 |
 | A [m2] | Double | no | 0.075484 |
 | Iy [m4] | Double | no | 0.000641 |
 | Iz [m4] | Double | no | 0.013319 |
 | It [m4] | Double | no | 0.0000591 |
-| Iw[m6] | Double | no | 0.00015548 |
+| Iw [m6] | Double | no | 0.00015548 |
 | Wply [m3] | Double | no | 0.029497 |
 | Wplz [m3] | Double | no | 0.029497 |
 | Id | String | no | 6bbd256e-0225-4ee5-91e5-c7ef791a33cb |
@@ -55,7 +55,7 @@ Rules that apply to every sheet
 | Column | Type | Required | Example / enum |
 |---|---|---|---|
 | Name | String | yes | IE1 |
-| 2D member | String | yes | S2 |
+| 2D Member | String | yes | S2 |
 | Nodes | String | yes | N1; N2 |
 | Segments | String | yes | Line; Circular Arc; Bezier; Parabolic arc; Spline |
 | Parent ID | String | no | 67b35d84-3d04-47aa-aa4a-dc1263982320 |
@@ -142,7 +142,7 @@ Rules that apply to every sheet
 | Unit mass [kg/m3] | Double | no | 7850 |
 | E modulus [MPa] | Double | no | 210000 |
 | G modulus [MPa] | Double | no | 12500 |
-| Poisson Coefficient | Double | no | 0.2 |
+| Poisson coefficient | Double | no | 0.2 |
 | Thermal expansion [1/K] | Double | no | 0.000012 |
 | Design properties | String | 1.1; 2 | 1 |
 | Id | String | no | 6bbd256e-0225-4ee5-91e5-c7ef791a33cb |
@@ -253,11 +253,11 @@ Rules that apply to every sheet
 | fi2 | Enum | yes | Free Rigid Flexible Non linear |
 | fi | Enum | yes | Free Rigid Flexible Non linear |
 | Stiffness u1 [MN/m] | Double | yes, if u1 = Flexible, Flexible compression/tension only or  | 3.0 |
-| Resitance u1 [MN] | Double | yes, if u1 = Non linear | 0.20 |
+| Resistance u1 [MN] | Double | yes, if u1 = Non linear | 0.20 |
 | Stiffness u2 [MN/m] | Double | yes, if u2 = Flexible, Flexible compression/tension only or  | 3.0 |
-| Resitance u2 [MN] | Double | yes, if u2 = Non linear | 0.20 |
+| Resistance u2 [MN] | Double | yes, if u2 = Non linear | 0.20 |
 | Stiffness u [MN/m] | Double | yes, if u = Flexible, Flexible compression/tension only or N | 5.0 |
-| Resitance u [MN] | Double | yes, if u = Non linear | 0.35 |
+| Resistance u [MN] | Double | yes, if u = Non linear | 0.35 |
 | Stiffness fi1 [MNm/rad] | Double | yes, if fi1 = Flexible or Non linear | 1.0 |
 | Resistance fi1 [MNm] | Double | yes, if fi1 = Non linear | 0.05 |
 | Stiffness fi2 [MNm/rad] | Double | yes, if fi2 = Flexible or Non linear | 1.0 |
@@ -380,7 +380,7 @@ Rules that apply to every sheet
 | Name | String | yes | Sn6 |
 | Type | Enum | no | Fixed Hinged Sliding Custom |
 | Member | String | yes, if on Member | B1 |
-| Member Rib | String | yes, if on Rib | R1 |
+| Member rib | String | yes, if on Rib | R1 |
 | ux | Enum | yes | Free Rigid Flexible Compression only Tension only |
 | uy | Enum | yes | Free Rigid Flexible Compression only Tension only |
 | uz | Enum | yes | Free Rigid Flexible Compression only Tension only |
@@ -492,7 +492,7 @@ Rules that apply to every sheet
 | Vector 1(X;Y;Z) [kN/m] | String | yes, if Direction = Vector | (10;10;0) |
 | Vector 2(X;Y;Z) [kN/m] | String | yes, if Direction = Vector and Distribution = Trapez | (20;20;0) |
 | Member | String | yes, if Force action = On beam | B11 |
-| Member Rib | String | yes, if Force action = On rib | B11 |
+| Member rib | String | yes, if Force action = On rib | B11 |
 | 2D Member | String | yes, if Force action = On edge or On internal edge | S1 |
 | 2D Member Region | String | yes, if Force action = On subregion edge | R1 |
 | 2D Member Opening | String | yes, if Force action = On opening edge | O1 |
@@ -566,7 +566,7 @@ Rules that apply to every sheet
 | Value 1 [kNm/m] | Double | yes | -150 |
 | Value 2 [kNm/m] | Double | yes, if Distribution = Trapez | -180 |
 | Member | String | yes, if Force action = On beam | B11 |
-| Member Rib | String | yes, if Force action = On rib | B11 |
+| Member rib | String | yes, if Force action = On rib | B11 |
 | 2D Member | String | yes, if Force action = On edge or On internal edge | S1 |
 | 2D Member Region | String | yes, if Force action = On subregion edge | R1 |
 | 2D Member Opening | String | yes, if Force action = On opening edge | O1 |
@@ -676,7 +676,7 @@ Rules that apply to every sheet
 | Delta x [m] | Double | yes, if Repeat (n) > 1 | 0.3 |
 | Id | String | no | 39f238a5-01d0-45cf-a2eb-958170fd4f39 |
 
-## StructuralPointSupportDeformation
+## StructuralPointSupportDef
 
 | Column | Type | Required | Example / enum |
 |---|---|---|---|
@@ -706,7 +706,7 @@ Rules that apply to every sheet
 | Parent ID | String | no | 67b35d84-3d04-47aa-aa4a-dc1263982320 |
 | Id | String | no | 39f238a5-01d0-45cf-a2eb-958170fd4f39 |
 
-## StructuralSurfaceActionDistribution
+## StructuralSurfaceActionDistri
 
 | Column | Type | Required | Example / enum |
 |---|---|---|---|

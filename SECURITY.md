@@ -22,3 +22,14 @@ Do not open a public issue for a security problem. You should get an answer with
 - CI: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials; bandit,
   pip-audit and Dependabot.
 - Never put client drawings or client data in this public repository.
+
+## Dependency audit exemptions
+
+- **pillow 13.0.0 — CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9** (ImageMath integer division and modulo can
+  trigger a hardware exception; NVD: affected before 13.1.0, CVSS 4.0 5.7; no fixed release on PyPI as of
+  2027-01-01, latest is 13.0.0). pillow is not a direct dependency: it is pulled in only by the optional
+  `matplotlib` preview extra in `requirements.txt`. No script in this repository imports `PIL` or uses
+  `ImageMath`; previews are written by matplotlib's own PNG writer (Agg), so this path is not reachable
+  by the scripts here. Interim handling until pillow 13.1.0 is on PyPI: the `pip-audit` step in CI
+  adds `--ignore-vuln CVE-2026-137940` (one line in `.github/workflows/ci.yml`, owner-maintained);
+  then upgrade pillow, remove the flag and this note. Reviewed 2027-01-01.

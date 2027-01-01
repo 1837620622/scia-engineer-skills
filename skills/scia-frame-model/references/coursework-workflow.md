@@ -24,8 +24,8 @@ columns x height).
 
 ## 4. In SCIA (Windows)
 Open from SAF, Check structure data, Connect members/nodes, review supports, mesh, linear
-calculation, results, optional concrete design, engineering report. See the scia-engineer skill,
-references/scia-workflow.md.
+calculation, results, optional concrete design, engineering report. The `scia-engineer` skill has
+the same steps in more detail (its scia-workflow reference).
 
 ## 5. Results (only when analysis is part of the job)
 Loads and combinations in the params, then in SCIA mesh and Linear calculation.

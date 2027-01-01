@@ -7,7 +7,7 @@
 English | [简体中文](README.md)
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.5.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.1-informational)](CHANGELOG.md)
 [![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -217,7 +217,7 @@ scripts identical and CI checks it.
   Windows only, like SCIA: every Python from 3.9 to 3.14; 3.12 is the main tested and recommended version, the others pass CI
   but are not guaranteed; install scripts under PowerShell 7,
   Windows PowerShell 5.1 and Git Bash
-- `saf_check.py` reads the official HOUSE example with 0 errors
+- `saf_check.py` reads the official HOUSE (2.0.0 / 2.1.0 / 2.2.0) and STEEL_HALL (1.0.5) examples with 0 errors
 - security: GitHub Actions pinned to commit SHAs, read-only token, no persisted credentials (zizmor: no findings),
   Dependabot checks Actions and dependencies monthly (requirements are minimum versions so Python 3.9 still
   installs; a floor is raised only for a security advisory), bandit and pip-audit in CI; xlsx is read with defusedxml against malicious files, names

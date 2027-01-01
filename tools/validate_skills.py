@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SHARED = ["scripts/saf_writer.py", "scripts/saf_check.py", "scripts/saf_preview.py", "scripts/saf_report.py",
-          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "assets/saf-2.0.0-headers.json"]
+          "scripts/saf_diff.py", "scripts/saf_to_dxf.py", "scripts/saf_results.py", "assets/saf-2.0.0-headers.json",
+          "references/results-contours.md"]
 
 
 def front_matter(text: str):

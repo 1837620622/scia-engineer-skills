@@ -262,6 +262,58 @@ def test_cad_extract():
 
 
 
+def test_saf_220_on_beam_support_and_truncated_sheets():
+    """Official SAF 2.2.0 layout: 'On beam' point support (Member + Position x, no Node) and the
+    31-character sheet names StructuralPointSupportDef / StructuralSurfaceActionDistri."""
+    from openpyxl import Workbook
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / "v220.xlsx"
+        wb = Workbook()
+        wb.remove(wb.active)
+        ws = wb.create_sheet("Model")
+        ws.append(["SAF version", "2.2.0"])
+        ws = wb.create_sheet("StructuralMaterial")
+        ws.append(["Name", "Type", "Quality"])
+        ws.append(["S1", "Steel", "S235"])
+        ws = wb.create_sheet("StructuralCrossSection")
+        ws.append(["Name", "Material", "Cross-section Type"])
+        ws.append(["CS1", "S1", "Manufactured"])
+        ws = wb.create_sheet("StructuralPointConnection")
+        ws.append(["Name", "Coordinate X [m]", "Coordinate Y [m]", "Coordinate Z [m]"])
+        ws.append(["N1", 0, 0, 0])
+        ws.append(["N2", 5, 0, 0])
+        ws = wb.create_sheet("StructuralCurveMember")
+        ws.append(["Name", "Type", "Cross section", "Nodes", "Segments"])
+        ws.append(["B1", "Beam", "CS1", "N1;N2", "Line"])
+        ws = wb.create_sheet("StructuralPointSupport")
+        ws.append(["Name", "Type", "Boundary condition", "Node", "Member", "Coordinate system", "Origin",
+                   "Coordinate definition", "Position x [m]"])
+        ws.append(["Sn1", "Fixed", "In node", "N1", None, None, None, None, None])
+        ws.append(["Sb1", "Hinged", "On beam", None, "B1", "Global", "From start", "Relative", 0.5])
+        ws = wb.create_sheet("StructuralPointSupportDef")
+        ws.append(["Name", "Point support", "Direction", "Translation value [mm]", "Load case"])
+        ws.append(["TRS1", "Sn1", "Z", -500, "LC1"])
+        ws = wb.create_sheet("StructuralSurfaceActionDistri")
+        ws.append(["Name", "Type", "Nodes", "Edges"])
+        wb.save(p)
+        rep = check(p)
+        assert not rep["errors"], rep["errors"]
+        assert not any("unknown sheet" in w for w in rep["warnings"]), rep["warnings"]
+        # An On beam support alone supports the member it sits on (no 'not connected to any support' warning)
+        wb["StructuralPointSupport"].delete_rows(2)
+        wb.save(p)
+        rep = check(p)
+        assert not rep["errors"], rep["errors"]
+        assert not any("not connected to any support" in w for w in rep["warnings"]), rep["warnings"]
+        # On beam without Member, and In node without Node, are errors
+        wb["StructuralPointSupport"].append(["Sb2", "Fixed", "On beam", None, None, "Global", "From start", "Relative", 0])
+        wb["StructuralPointSupport"].append(["Sn2", "Fixed", "In node", None, None, None, None, None, None])
+        wb.save(p)
+        rep = check(p)
+        assert any("'Member' is empty" in e for e in rep["errors"]), rep["errors"]
+        assert any("'Node' is empty" in e for e in rep["errors"]), rep["errors"]
+
+
 def test_openapi_version_resolution():
     import scia_openapi_demo as demo
     demo.installed_versions = lambda: ["24.0", "25.0", "26.0"]

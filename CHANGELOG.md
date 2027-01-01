@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.5.1 - 2027-01-01
+- Contact email unified to chuankangkk1@gmail.com in README, LICENSE and CHANGELOG; licence terms unchanged
+- `scia_openapi_demo.py`: refuses to run when a SCIA process is already open (never kills an existing
+  session) and keeps its work files in an isolated temporary directory; tests for this (commit cc055b4)
+- `saf_check.py`: SAF 2.2.0 point supports with `Boundary condition = On beam` are checked on `Member`
+  instead of `Node` (a support on a beam counts as a support of that member), and `StructuralPointSupportDef`
+  (Excel truncates sheet names to 31 characters) is a known sheet. The official SAF 2.2.0 example now reads
+  0 errors (was 1 error, 5 warnings); new test `test_saf_220_on_beam_support_and_truncated_sheets`
+- `skills/scia-engineer/SKILL.md`: the Python example adds `m.add_material("S355", "Steel", "S355")` so it
+  runs as written (0 errors, 0 warnings); the SCIA version is asked once in section 1 instead of again in
+  section 3; commands are run from the skill directory; `compatibility` lists PyYAML; Deliver lists the
+  results files; the CAD route names the `scia-frame-model` skill instead of a cross-skill path
+- Self-contained skills: `results-contours.md` is synced into `scia-frame-model/references/` by
+  `tools/sync_shared.py` and checked by `tools/validate_skills.py` (which now also checks `saf_results.py`);
+  cross-skill references in SKILL.md and references are worded as skill names. `scia-frame-model/SKILL.md`:
+  explicit check loop (`frame_builder.py` -> `saf_check.py` 0 errors -> preview against the drawing ->
+  `saf_report.py` totals), `saf_results.py check` exit code, unified assumption and `todo` wording, load
+  units (area kN/m2, line kN/m, point kN; gravity negative), and no claim of a calculated or passed model
+  before SCIA actually calculated and checked it
+- `references/saf-format.md`: official column headers corrected — `Cross-section Type`, `Iw [m6]`, `2D Member`
+  (StructuralCurveEdge), `Poisson coefficient`, `Resistance u1/u2/u` (RelConnectsRigidCross), `Member rib`
+  (StructuralCurveConnection, StructuralCurveAction, StructuralCurveMoment; StructuralCurveActionThermal
+  keeps the official `Member Rib`); sheet headings use the actual Excel sheet names
+  `StructuralPointSupportDef` and `StructuralSurfaceActionDistri`
+- `saf_diff.py`: rows without a Name or key (result tables) are skipped instead of appearing as a `None` key
+- `scia_openapi_demo.py`: comment on the ULS combination matches the factors written (1.35 + 1.35; the official
+  notebook uses 1.35 self weight + 1.5 variable)
+- `.claude-plugin/marketplace.json`: added `author`, `license` and `repository`
+- `SECURITY.md`: pip-audit exemption for pillow 13.0.0 (CVE-2026-137940) recorded with its reason; to be
+  removed once pillow 13.1.0 is on PyPI
+
 ## 1.5.0 - 2026-12-11
 - Licence changed from MIT to the Non-Commercial Learning License (all rights reserved): personal study,
   teaching and academic research only; no commercial use, selling, reselling or redistribution; commercial
@@ -17,8 +48,9 @@
 - `results-contours.md`: pictures are always SCIA's own drawings, never redrawn, so they match the official output;
   new 4K export section (from SCIA FAQ "Create high resolution pictures"), Picture gallery size
 - OpenAPI checked call by call against SCIA's official notebook (scia-garage/open-api-adm-jupyter):
-  `scia_openapi_demo.py` adds the ULS load combination the official example builds, waits 5 s after killing a
-  stray SCIA process like the example, and states the SI units of the CSV values; `openapi.md` notes pythonnet
+  `scia_openapi_demo.py` adds the ULS load combination the official example builds, does not kill a SCIA
+  process that is already open (since 1.5.1 it refuses to run and uses its own temporary directory), and
+  states the SI units of the CSV values; `openapi.md` notes pythonnet
   3.0.5 / psutil 7.0 as pinned by SCIA and that API numbers are not SCIA pictures
 
 ## 1.4.0 - 2026-12-11

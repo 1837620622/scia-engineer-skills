@@ -7,7 +7,7 @@
 [English](README.en.md) | 简体中文
 
 [![CI](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/1837620622/scia-engineer-skills/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.5.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.1-informational)](CHANGELOG.md)
 [![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-red.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec%20compliant-blue)](https://agentskills.io/specification)
 [![SAF](https://img.shields.io/badge/SAF-2.0.0-orange)](https://www.saf.guide)
@@ -195,7 +195,7 @@ scia-engineer-skills/
 - `tools/validate_skills.py` 按 Agent Skills 规范逐条校验（name 格式和文件夹一致，description 不超 1024 字符，引用文件存在，脚本能编译），官方 `skills-ref validate` 也通过
 - SAF 表头全部取自官方 SAF 2.0.0 示例文件，不凭记忆写列名，各 SCIA 版本怎么选见上面的兼容表
 - `tests/test_skills.py` 覆盖写入、读回校验、错误输入、示例模型、批量变体，CI 全部跑在 Windows 上（SCIA 只有 Windows 版）：Python 3.9 到 3.14 每个版本都跑，主测和推荐的是 3.12，其他版本 CI 能过但不做保证，安装脚本在 PowerShell 7、Windows PowerShell 5.1、Git Bash 下都测
-- `saf_check.py` 用官方 HOUSE 示例文件测过，0 错误
+- `saf_check.py` 用官方 HOUSE（2.0.0 / 2.1.0 / 2.2.0）和 STEEL_HALL（1.0.5）示例文件测过，全部 0 错误
 - 安全：GitHub Actions 全部按 commit SHA 固定、只读权限、不保留凭据（zizmor 检查 0 问题），Dependabot 每月检查 Actions 和依赖更新（requirements 只写最低版本，保证 3.9 也能装，只有安全漏洞才抬最低版本），CI 里跑 bandit 扫代码、pip-audit 扫依赖漏洞；读 xlsx 时用 defusedxml 防恶意文件，写 xlsx 时以 `=` 开头的名字一律存成文字，不会变成公式；批量任务的文件夹名过滤 `..`、CON、NUL 这类 Windows 保留名，中文名照常保留。漏洞报告方式见 [SECURITY.md](SECURITY.md)
 - 实机验证：生成的 SAF 2.0.0 实际工程框架模型已在 Windows 本机 SCIA Engineer 24.0 中通过 `File > Open from > SAF model` 实测导入通过（节点、1D 杆件、2D 板与参数化截面数量 100% 吻合，0 错误）；其余 SCIA 版本尚未逐一实机测试，交付前务必在目标版本 SCIA 里打开并运行 Check structure data / Connect members/nodes，发现问题欢迎提 Issue
 

@@ -5,13 +5,18 @@
   },
   "metadata": {
     "description": "Agent Skills for SCIA Engineer structural models: SAF writer, checker, previews, take-off and load report, DXF export, model diff, grid-frame builder and batch modelling",
-    "version": "1.5.0"
+    "version": "1.5.1"
   },
   "plugins": [
     {
       "name": "scia-engineer-skills",
       "description": "SCIA Engineer all-round skill plus the grid frame / coursework batch modelling skill (SAF 2.0.0): build, check, preview, report, diff and export SAF models",
-      "version": "1.5.0",
+      "version": "1.5.1",
+      "author": {
+        "name": "1837620622"
+      },
+      "license": "LicenseRef-Non-Commercial",
+      "repository": "https://github.com/1837620622/scia-engineer-skills",
       "source": "./",
       "strict": false,
       "skills": [

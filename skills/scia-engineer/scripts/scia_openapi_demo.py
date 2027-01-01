@@ -187,7 +187,9 @@ def build_model(span_mm: float, load_kn_m: float):
         UnitsNet.ForcePerLength(load_kn_m, UnitsNet.Units.ForcePerLengthUnit.KilonewtonPerMeter), g2, ref)
     load.Direction = adm.Enums.ActionDirection.Z
     add(load)
-    # ULS combination exactly as in SCIA's example notebook (1.35 G): shows how combinations go into the ADM
+    # ULS combination of the demo: 1.35 on both load cases (self weight and LF1). SCIA's example
+    # notebook uses 1.35 for self weight and 1.5 for its variable load case; the API is the same,
+    # the factors here are 1.35 + 1.35. Shows how combinations go into the ADM.
     data = System.Collections.Generic.List[adm.Subtypes.StructuralLoadCombinationData]()
     data.Add(adm.Subtypes.StructuralLoadCombinationData(sw, 1.35, 1.0))
     data.Add(adm.Subtypes.StructuralLoadCombinationData(g2, 1.35, 1.0))

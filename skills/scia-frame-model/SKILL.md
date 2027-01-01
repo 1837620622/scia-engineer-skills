@@ -5,7 +5,7 @@ license: LicenseRef-Non-Commercial (see LICENSE)
 compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Output is SAF 2.0.0 for SCIA Engineer 21.1 and later, or SAF 1.0.5 with --saf-version 1.0.5 for SCIA 19.1 to 21.0.
 metadata:
   author: "1837620622"
-  version: "1.5.0"
+  version: "1.5.1"
   saf-version: "2.0.0"
 ---
 
@@ -35,15 +35,18 @@ SAF with `saf_writer.py` directly. This skill is for grid buildings, alone or in
 3. **Build and check.**
    `python scripts/frame_builder.py params.yaml --preview`
    writes `out/<name>_saf.xlsx`, `out/<name>_saf_preview.png` and prints the check report (errors,
-   warnings, member length per section, slab area per thickness). Zero errors before delivering;
-   look at the preview against the drawing; read each warning. `python scripts/saf_report.py out/<name>_saf.xlsx`
+   warnings, member length per section, slab area per thickness). The check loop is:
+   `frame_builder.py` -> `saf_check.py` with 0 errors -> look at the preview against the drawing ->
+   `saf_report.py` totals kept with the delivery. Zero errors before delivering; read each warning
+   and either fix it or explain it in the delivery. `python scripts/saf_report.py out/<name>_saf.xlsx`
    gives volumes and the total load per load case; `saf_to_dxf.py --mm --offset X,Y` gives a DXF aligned
    directly over the original CAD plan coordinates.
 4. **Open in SCIA** (Windows): File > Open from > SAF model, then Check structure data, Connect
    members/nodes, mesh, calculate. Steps and screenshots: references/coursework-workflow.md.
 5. **Results pictures** (when the job includes analysis, 受力分析/云图): `python scripts/saf_results.py plan out/<name>_saf.xlsx`,
    take the listed pictures in SCIA, fill `results.yaml` from SCIA, `saf_results.py check`. Settings and version notes:
-   the scia-engineer skill (its results-contours reference).
+   references/results-contours.md. `saf_results.py check` exits 1 while any value or picture is still
+   missing or fails; the job is passed only when it exits 0.
 6. **Deliver** the xlsx (+ .esa if finished in SCIA), the preview, and the TODO list.
 
 ## Many models (a class, variants)
@@ -111,8 +114,14 @@ When the client asks for "the model only" in a given SCIA version (for example 2
 
 ## Rules
 
-- Lengths in the YAML are millimetres; the SAF gets metres. Loads in kN/m2, gravity negative.
-- Never invent dimensions: every assumed value is in `todo` and in the delivery message.
+- Run the commands in this file from the skill directory (the folder holding this SKILL.md).
+- Lengths in the YAML are millimetres; the SAF gets metres. Loads: area kN/m2, line kN/m, point kN;
+  gravity (vertical, downwards) negative.
+- Do not present an assumed value as read from the drawings: anything not on the drawings is an
+  explicit assumption listed in `todo` and in the delivery message; when two drawings contradict
+  each other, stop and ask the user (step 1).
+- Never claim a model was calculated or passed in SCIA before it was actually calculated and
+  checked in SCIA (see step 3).
 - Student licence output is for education only and does not open in commercial SCIA; ask which
   SCIA version and licence the model has to open in before finishing it in SCIA.
 - SCIA 21.1 and later read the default SAF 2.0.0; for SCIA 19.1, 20.0 or 21.0 add `--saf-version 1.0.5`

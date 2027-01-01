@@ -2,10 +2,10 @@
 name: scia-engineer
 description: All-round SCIA Engineer assistant for structural models. Builds analysis models as SAF (Structural Analysis Format) xlsx files with Python, validates and previews SAF files without SCIA, picks the right import route (SAF, IFC, SCIA AutoConverter, Revit link, DWG, XML), sets up load cases and Eurocode combinations, explains the steps inside SCIA (check structure, mesh, calculate, results, concrete and steel checks, report), drives SCIA through the OpenAPI/ADM from Python, and covers licences, versions and system requirements. Use when the user mentions SCIA, SCIA Engineer, Nemetschek SCIA, SAF, saf.guide, .esa files, structural analysis model, FEM model of a building, result pictures, stress or displacement contours, beam/column/slab model, load combinations EN 1990, or asks in Chinese about SCIA建模, 结构建模, 有限元建模, SAF文件, 导入SCIA, 荷载组合, 内力计算, 配筋验算, 受力分析, 云图, 位移云图, 应力云图.
 license: LicenseRef-Non-Commercial (see LICENSE)
-compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
+compatibility: Windows, Python 3.9+ (3.12 recommended) with openpyxl and PyYAML (matplotlib optional for previews). Writes SAF 2.0.0 for SCIA Engineer 21.1 and later, SAF 1.0.5 for SCIA 19.1 to 21.0; reads SAF 1.0.5 to 2.2.0. scia_openapi_demo.py needs Windows, SCIA Engineer and pythonnet.
 metadata:
   author: "1837620622"
-  version: "1.5.0"
+  version: "1.5.1"
   saf-version: "2.0.0"
 ---
 
@@ -19,7 +19,7 @@ Work from files and scripts, not from clicking. The default path is: parameters 
 | What the user has | Route | Read |
 | --- | --- | --- |
 | Hand sketch, PDF/CAD plan, grid dimensions, a coursework brief | Write a SAF with `scripts/saf_writer.py` (or the `scia-frame-model` skill for grid buildings) | references/saf-format.md |
-| DWG/DXF plans (with or without a Revit model) | `scia-frame-model/scripts/cad_extract.py` -> draft params.yaml -> `frame_builder.py` | references/interop.md |
+| DWG/DXF plans (with or without a Revit model) | Use the `scia-frame-model` skill: its `cad_extract.py` -> draft params.yaml -> `frame_builder.py` | references/interop.md |
 | Revit model with structural columns, beams, floors (analytical model) | Free CADS Revit-SCIA link, Revit and SCIA on one Windows PC | references/interop.md |
 | IFC from any BIM tool | SCIA AutoConverter (IFC -> SAF) or File > Import IFC in SCIA | references/interop.md |
 | An existing SAF / exported model to review | `scripts/saf_check.py`, `saf_preview.py`, `saf_report.py`, `saf_to_dxf.py` | this file, section 4 |
@@ -34,13 +34,17 @@ commercial licence). Everything else: assume, and list each assumption as a TODO
 
 ## 2. Write a SAF file
 
+Run the commands in this file from the skill directory (the folder holding this SKILL.md); all paths
+are relative to it.
+
 ```python
 import sys; sys.path.insert(0, "<skill dir>/scripts")
 from saf_writer import SafModel
 m = SafModel("Office block", national_code="EC-Standard-EN")
 m.add_material("C30/37", "Concrete", "C30/37")          # leave E, G, density empty: SCIA library values
 m.add_rect_section("C500", "C30/37", h_mm=500, b_mm=500)
-m.add_manufactured_section("HEB300", "S355", "HEB300", form_code=1)   # needs add_material("S355", "Steel")
+m.add_material("S355", "Steel", "S355")
+m.add_manufactured_section("HEB300", "S355", "HEB300", form_code=1)
 a = m.node(0, 0, 0); b = m.node(0, 0, 4.2)              # metres, nodes merge within 1 mm
 m.add_member(a, b, "C500", member_type="Column")
 m.add_surface([(0,0,4.2), (6,0,4.2), (6,6,4.2), (0,6,4.2)], "C30/37", thickness_mm=200)
@@ -65,7 +69,7 @@ File > Open from > SAF model (SCIA help, no extra licence module needed for SAF,
 Then in SCIA: Check structure data, Connect members/nodes, Mesh, Linear calculation, Results.
 Details, the order of steps and what to screenshot for a report: references/scia-workflow.md.
 Errors on import: references/troubleshooting.md.
-Ask which SCIA version opens the file. 21.1 and later (21.1, 22, 22.1, 24, 25, 26, 2027): the default SAF 2.0.0. 19.1, 20.0, 21.0:
+Use the SCIA version asked in section 1; ask once there, not again here. 21.1 and later (21.1, 22, 22.1, 24, 25, 26, 2027): the default SAF 2.0.0. 19.1, 20.0, 21.0:
 `SafModel(..., saf_version="1.0.5")` or `--saf-version 1.0.5` (best effort, import a small model first).
 Never write SAF 2.2.0, SCIA does not import it.
 
@@ -127,5 +131,6 @@ More: references/setup-and-licences.md.
 ## Deliver
 
 - the SAF xlsx (and the .esa when the work was finished in SCIA), the preview PNG, the check report
+- for analysis jobs: `results_plan.md`, `results.yaml`, the SCIA pictures and the passing `saf_results.py check` output
 - a short list of assumptions and TODOs (sections, grades, loads, levels the user did not give)
 - never claim the model was calculated or checked in SCIA unless it was
