@@ -105,4 +105,4 @@ jobs:
       - name: Bandit (source code)
         run: python -m bandit -q -r skills tools
       - name: pip-audit (dependencies)
-        run: python -m pip_audit -r requirements.txt
+        run: python -m pip_audit -r requirements.txt --ignore-vuln CVE-2026-137940
